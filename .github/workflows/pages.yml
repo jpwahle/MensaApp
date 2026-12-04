@@ -36,8 +36,16 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       # 4. Build the WasmJS App
+      # On Linux, wasm-opt's worker threads run out of stack on this app's
+      # code and segfault (exit 139); their stack size is fixed in the binary,
+      # so ulimit alone doesn't help. Single-threaded it runs on the main
+      # thread, whose stack ulimit does raise.
       - name: "🛠️ Build WasmJS App"
-        run: ./gradlew :composeApp:wasmJsBrowserDistribution
+        env:
+          BINARYEN_CORES: 1
+        run: |
+          ulimit -s 65536
+          ./gradlew :composeApp:wasmJsBrowserDistribution
 
       # 5. Copy docs folder content to build output
       - name: "📁 Copy docs to build output"
