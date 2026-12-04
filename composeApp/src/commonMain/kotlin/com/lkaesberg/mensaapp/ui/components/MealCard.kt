@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lkaesberg.mensaapp.MealDate
 import com.lkaesberg.mensaapp.containsSide
+import com.lkaesberg.mensaapp.shownRating
 import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.data.EnrichedMeal
 import com.lkaesberg.mensaapp.data.MealEnrichment
@@ -168,8 +169,8 @@ fun MealCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val rating = mealDate.meals?.ratingAvg
-                    if (rating != null && rating > 0f) {
+                    val rating = mealDate.meals?.shownRating()?.average
+                    if (rating != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             Icon(
                                 imageVector = Icons.Filled.Star,

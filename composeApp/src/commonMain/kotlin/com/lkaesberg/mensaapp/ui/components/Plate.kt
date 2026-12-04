@@ -38,7 +38,7 @@ fun Plate(
     modifier: Modifier = Modifier,
 ) {
     val palette = MensaTheme.palette
-    val url = remember(meal?.id, meal?.imagePath, meal?.imagePathGeneric) {
+    val url = remember(meal?.id, meal?.photoPaths, meal?.imagePath, meal?.imagePathGeneric) {
         plateUrl(meal)
     }
     Box(
@@ -72,7 +72,7 @@ fun PlateFill(
     modifier: Modifier = Modifier,
 ) {
     val palette = MensaTheme.palette
-    val url = remember(meal?.id, meal?.imagePath, meal?.imagePathGeneric) {
+    val url = remember(meal?.id, meal?.photoPaths, meal?.imagePath, meal?.imagePathGeneric) {
         plateUrl(meal)
     }
     Box(
@@ -97,7 +97,8 @@ fun PlateFill(
 }
 
 /**
- * Photo of a single side dish, by name (smooth-endpoint writes one per side
+ * Photo of a single side dish, by name: the newest guest photo ([guestPath])
+ * if there is one, else the generated one (smooth-endpoint writes one per side
  * to mensa-food/sides/). Same placeholder as [Plate] until it exists.
  */
 @Composable
@@ -105,11 +106,10 @@ fun SidePhoto(
     name: String,
     modifier: Modifier = Modifier,
     radius: Dp = 12.dp,
+    guestPath: String? = null,
 ) {
     val palette = MensaTheme.palette
-    val url = remember(name) {
-        "${SupabaseConfig.SUPABASE_URL}/storage/v1/object/public/mensa-food/" + MenuStructure.sideImagePath(name)
-    }
+    val url = remember(name, guestPath) { guestPath?.let(::storageUrl) ?: sideAiImageUrl(name) }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(radius))
@@ -140,10 +140,33 @@ private fun PlatePlaceholder(
     Box(modifier = modifier.background(bg))
 }
 
-internal fun plateUrl(meal: Meal?): String {
-    val base = "${SupabaseConfig.SUPABASE_URL}/storage/v1/object/public/"
+/** Public URL of a file in the mensa-food bucket. */
+internal fun storageUrl(path: String): String =
+    "${SupabaseConfig.SUPABASE_URL}/storage/v1/object/public/mensa-food/$path"
+
+/** The dish's own or generated image, or null when it has none yet. */
+internal fun aiImageUrl(meal: Meal?): String? {
     val img = meal?.imagePath?.replace(".png", ".jpg")
     val generic = meal?.imagePathGeneric?.replace(".png", ".jpg")
-    val path = "mensa-food/" + (img ?: generic ?: "mensa.png")
-    return base + path
+    return (img ?: generic)?.let(::storageUrl)
+}
+
+internal fun sideAiImageUrl(name: String): String = storageUrl(MenuStructure.sideImagePath(name))
+
+/** The newest guest photo first, then the dish's own image, then the generated one. */
+internal fun plateUrl(meal: Meal?): String =
+    meal?.photoPaths?.firstOrNull()?.let(::storageUrl) ?: aiImageUrl(meal) ?: storageUrl("mensa.png")
+
+/** Async image with the plate placeholder while loading or missing. */
+@Composable
+internal fun RemoteImage(url: String, modifier: Modifier = Modifier) {
+    val palette = MensaTheme.palette
+    KamelImage(
+        resource = asyncPainterResource(data = url),
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Crop,
+        onLoading = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
+        onFailure = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
+    )
 }

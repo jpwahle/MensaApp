@@ -37,6 +37,7 @@ import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.data.UserRole
 import com.lkaesberg.mensaapp.i18n.LocalStrings
 import com.lkaesberg.mensaapp.ui.MensaTheme
+import com.lkaesberg.mensaapp.ui.components.PrivacyPolicyLink
 import com.lkaesberg.mensaapp.ui.components.MTopBar
 
 @Composable
@@ -295,6 +296,13 @@ fun SettingsScreen(
                 }
             }
             } // end notification section
+
+            SectionHeader("RECHTLICHES")
+            DividerLine()
+            Box(modifier = Modifier.fillMaxWidth().background(palette.surface).padding(horizontal = 14.dp, vertical = 6.dp)) {
+                PrivacyPolicyLink()
+            }
+            DividerLine()
             Spacer(Modifier.height(40.dp))
         }
     }

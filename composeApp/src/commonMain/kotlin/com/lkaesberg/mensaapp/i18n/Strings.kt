@@ -152,6 +152,46 @@ data class Strings(
     val weeksAgo: (Int) -> String,
     val monthsAgo: (Int) -> String,
     val recently: String,
+
+    // Community photos & ratings
+    val photoAdd: String,
+    val photoFromGuests: String,
+    val photoAiGenerated: String,
+    val photoSideTitle: String,         // side gallery screen title
+    val photoNoGuestPhotos: String,
+    val photoTermsTitle: String,
+    val photoTermsIntro: String,
+    val photoTerms: List<Pair<String, String>>, // rule headline to its text
+    val photoTermsAgree: String,
+    val privacyPolicy: String,
+    val photoReport: String,
+    val photoReportTitle: String,
+    val photoReportReasons: List<Pair<String, String>>, // server code (report_photo) to label
+    val photoReportThanks: String,
+    val photoReportFailed: String,
+    val photoCount: (Int) -> String,    // "3 Fotos von Gästen" under a side
+    val photoGuideFlat: String,        // camera hint while the phone is tilted
+    val photoGuideLevel: String,       // camera hint once it's level
+    val photoGuideFrame: String,
+    val photoCameraNeeded: String,
+    val photoAllowCamera: String,
+    val photoCameraUnavailable: String,
+    val photoRetake: String,
+    val photoUpload: String,
+    val photoReviewHint: String,
+    val photoChecking: String,
+    val photoApproved: String,
+    val photoRejected: (String) -> String,  // by the server's reason code
+    val photoTryAgain: String,
+    val photoRateLimited: String,
+    val photoFailed: String,
+    val retry: String,
+    val cancel: String,
+    val done: String,
+    val yourRating: String,
+    val ratingsCount: (Int) -> String,
+    val rateStars: (Int) -> String,    // accessibility label of each star
+    val ratingFailed: String,
 )
 
 val StringsDe = Strings(
@@ -271,6 +311,66 @@ val StringsDe = Strings(
     weeksAgo = { w -> if (w == 1) "vor 1 Woche" else "vor $w Wochen" },
     monthsAgo = { m -> if (m == 1) "vor 1 Monat" else "vor $m Monaten" },
     recently = "kürzlich",
+    photoAdd = "Foto hinzufügen",
+    photoFromGuests = "Foto von Gästen",
+    photoAiGenerated = "KI-generiertes Bild",
+    photoSideTitle = "Fotos",
+    photoNoGuestPhotos = "Noch keine Fotos von Gästen.",
+    photoTermsTitle = "Regeln für Fotos",
+    photoTermsIntro = "Deine Fotos sind für alle in der App zu sehen. Mit „Zustimmen“ akzeptierst du diese Regeln:",
+    photoTerms = listOf(
+        "Nur Essen" to "Fotografiere das Gericht, das du bekommen hast – ohne Personen oder Gesichter.",
+        "Nichts Anstößiges" to "Keine Nacktheit, Gewalt, Drogen, Beleidigungen, Werbung und keine persönlichen Daten wie Namen oder Telefonnummern.",
+        "Automatische Prüfung" to "Bevor ein Foto erscheint, prüft es ein KI-Dienst von OpenAI. Gespeichert wird es verkleinert und ohne Standortdaten.",
+        "Melden und Entfernen" to "Alle können Fotos melden. Gemeldete Fotos können ohne Rückfrage entfernt werden, und wer wiederholt gegen die Regeln verstößt, kann keine Fotos mehr hochladen. Dein eigenes Foto entfernst du ebenfalls über „Melden“.",
+    ),
+    photoTermsAgree = "Zustimmen",
+    privacyPolicy = "Datenschutzerklärung",
+    photoReport = "Melden",
+    photoReportTitle = "Foto melden",
+    photoReportReasons = listOf(
+        "inappropriate" to "Anstößig oder beleidigend",
+        "privacy" to "Zeigt eine Person oder persönliche Daten",
+        "not_food" to "Kein Essen oder falsches Gericht",
+        "other" to "Etwas anderes",
+    ),
+    photoReportThanks = "Danke! Das Foto ist für dich ausgeblendet. Nach weiteren Meldungen nehmen wir es ganz heraus.",
+    photoReportFailed = "Melden hat nicht geklappt. Prüfe deine Verbindung.",
+    photoCount = { n -> if (n == 1) "1 Foto von Gästen" else "$n Fotos von Gästen" },
+    photoGuideFlat = "Halte das Handy flach über dein Essen",
+    photoGuideLevel = "Passt – jetzt auslösen",
+    photoGuideFrame = "Teller in den Kreis, das ganze Essen ins Quadrat",
+    photoCameraNeeded = "Für ein Foto braucht die App Zugriff auf die Kamera.",
+    photoAllowCamera = "Kamera erlauben",
+    photoCameraUnavailable = "Die Kamera konnte nicht gestartet werden.",
+    photoRetake = "Neu aufnehmen",
+    photoUpload = "Hochladen",
+    photoReviewHint = "Bevor es erscheint, prüfen wir automatisch, ob darauf Essen zu sehen ist.",
+    photoChecking = "Wird geprüft …",
+    photoApproved = "Danke! Dein Foto ist jetzt beim Gericht zu sehen.",
+    photoRejected = { reason ->
+        when (reason) {
+            "inappropriate" -> "Dieses Foto können wir nicht veröffentlichen."
+            "not_photo" -> "Das sieht nach einem Screenshot oder einer Grafik aus. Bitte fotografiere dein Essen direkt."
+            "not_food" -> "Auf dem Foto ist kein Essen zu erkennen."
+            "people" -> "Auf dem Foto ist eine Person zu sehen. Bitte nur das Essen fotografieren."
+            "wrong_dish" -> "Das sieht nach einem anderen Gericht aus. Ist das richtige Gericht ausgewählt?"
+            "unreadable" -> "Das Foto konnte nicht gelesen werden."
+            "not_served" -> "Fotos gehen nur für Gerichte, die heute auf dem Plan stehen."
+            "blocked" -> "Du kannst keine Fotos mehr hochladen, weil Fotos von dir nach Meldungen entfernt wurden."
+            else -> "Wir sind nicht sicher, ob darauf Essen zu sehen ist. Versuch es noch einmal – mit mehr Licht und von oben."
+        }
+    },
+    photoTryAgain = "Neues Foto",
+    photoRateLimited = "Für heute sind genug Fotos hochgeladen. Versuch es morgen wieder.",
+    photoFailed = "Hochladen hat nicht geklappt. Prüfe deine Verbindung.",
+    retry = "Nochmal",
+    cancel = "Abbrechen",
+    done = "Fertig",
+    yourRating = "DEINE BEWERTUNG",
+    ratingsCount = { n -> if (n == 1) "1 Bewertung" else "$n Bewertungen" },
+    rateStars = { n -> if (n == 1) "1 Stern" else "$n Sterne" },
+    ratingFailed = "Bewertung konnte nicht gespeichert werden.",
 )
 
 val StringsEn = Strings(
@@ -390,6 +490,66 @@ val StringsEn = Strings(
     weeksAgo = { w -> if (w == 1) "1 week ago" else "$w weeks ago" },
     monthsAgo = { m -> if (m == 1) "1 month ago" else "$m months ago" },
     recently = "recently",
+    photoAdd = "Add photo",
+    photoFromGuests = "Photo by guests",
+    photoAiGenerated = "AI-generated image",
+    photoSideTitle = "Photos",
+    photoNoGuestPhotos = "No photos by guests yet.",
+    photoTermsTitle = "Photo rules",
+    photoTermsIntro = "Your photos can be seen by everyone in the app. By tapping “Agree” you accept these rules:",
+    photoTerms = listOf(
+        "Food only" to "Photograph the dish you were served – no people or faces.",
+        "Nothing offensive" to "No nudity, violence, drugs, insults, advertising and no personal details such as names or phone numbers.",
+        "Automatic check" to "Before a photo appears, an AI service by OpenAI checks it. It is stored downsized and without location data.",
+        "Reports and removal" to "Anyone can report a photo. Reported photos may be removed without notice, and anyone who breaks the rules repeatedly can't upload photos any more. You also remove your own photo with “Report”.",
+    ),
+    photoTermsAgree = "Agree",
+    privacyPolicy = "Privacy policy",
+    photoReport = "Report",
+    photoReportTitle = "Report photo",
+    photoReportReasons = listOf(
+        "inappropriate" to "Offensive or abusive",
+        "privacy" to "Shows a person or personal details",
+        "not_food" to "Not food or the wrong dish",
+        "other" to "Something else",
+    ),
+    photoReportThanks = "Thanks! The photo is hidden for you. After more reports we take it down completely.",
+    photoReportFailed = "Reporting didn't work. Check your connection.",
+    photoCount = { n -> if (n == 1) "1 photo by guests" else "$n photos by guests" },
+    photoGuideFlat = "Hold your phone flat above your food",
+    photoGuideLevel = "That's it – take the photo",
+    photoGuideFrame = "Plate in the circle, all of your food in the square",
+    photoCameraNeeded = "To take a photo, the app needs access to your camera.",
+    photoAllowCamera = "Allow camera",
+    photoCameraUnavailable = "The camera couldn't be started.",
+    photoRetake = "Retake",
+    photoUpload = "Upload",
+    photoReviewHint = "Before it appears, we automatically check that it shows food.",
+    photoChecking = "Checking …",
+    photoApproved = "Thanks! Your photo now shows with the dish.",
+    photoRejected = { reason ->
+        when (reason) {
+            "inappropriate" -> "We can't publish this photo."
+            "not_photo" -> "This looks like a screenshot or a graphic. Please take a photo of your food."
+            "not_food" -> "We can't see any food in this photo."
+            "people" -> "There's a person in this photo. Please photograph only the food."
+            "wrong_dish" -> "This looks like a different dish. Did you pick the right one?"
+            "unreadable" -> "The photo couldn't be read."
+            "not_served" -> "Photos only work for dishes on today's menu."
+            "blocked" -> "You can't upload photos any more because photos of yours were removed after reports."
+            else -> "We're not sure this shows food. Try again – with more light and from above."
+        }
+    },
+    photoTryAgain = "New photo",
+    photoRateLimited = "Enough photos uploaded for today. Try again tomorrow.",
+    photoFailed = "The upload didn't work. Check your connection.",
+    retry = "Try again",
+    cancel = "Cancel",
+    done = "Done",
+    yourRating = "YOUR RATING",
+    ratingsCount = { n -> if (n == 1) "1 rating" else "$n ratings" },
+    rateStars = { n -> if (n == 1) "1 star" else "$n stars" },
+    ratingFailed = "Your rating couldn't be saved.",
 )
 
 fun Strings.sideKindLabel(kind: SideKind): String = when (kind) {

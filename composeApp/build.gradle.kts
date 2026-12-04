@@ -64,6 +64,10 @@ kotlin {
             implementation(libs.ktor.client.okhttp)
             // Background scheduling for favorite-on-plan reminders
             implementation(libs.androidx.work.runtime.ktx)
+            // Camera for guest meal photos
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
         }
         commonMain.dependencies {
             implementation(compose.runtime)

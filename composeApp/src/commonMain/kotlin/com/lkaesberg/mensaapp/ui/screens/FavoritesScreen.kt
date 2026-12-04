@@ -62,6 +62,7 @@ fun FavoritesScreen(
     val scope = rememberCoroutineScope()
     val favoriteIds by state.favoritesManager.favorites.collectAsState()
     val sideFavorites by state.favoritesManager.sideFavorites.collectAsState()
+    val sidePhotos by state.sidePhotos.collectAsState()
     val history by state.history.collectAsState()
     val upcomingMap by state.upcomingAcrossCanteens.collectAsState()
 
@@ -238,7 +239,11 @@ fun FavoritesScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            SidePhoto(name = name, modifier = Modifier.size(60.dp))
+                            SidePhoto(
+                                name = name,
+                                modifier = Modifier.size(60.dp),
+                                guestPath = sidePhotos[MenuStructure.sideKey(name)]?.firstOrNull(),
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(name, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                                 Row(
