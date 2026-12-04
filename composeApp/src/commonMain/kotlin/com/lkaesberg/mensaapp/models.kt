@@ -46,7 +46,41 @@ data class Meal(
     val course: String? = null,
     val alternatives: List<String>? = null,
     @SerialName("alternatives_en") val alternativesEn: List<String>? = null,
+
+    // 2026-12-03 community migration. photo_paths: approved guest photos,
+    // newest first (at most 10), shown before the generated image.
+    // community_rating_*: our own ratings, which replace the upstream
+    // `rating_avg` once there is one.
+    @SerialName("photo_paths") val photoPaths: List<String> = emptyList(),
+    @SerialName("community_rating_avg") val communityRatingAvg: Float? = null,
+    @SerialName("community_rating_count") val communityRatingCount: Int = 0,
 )
+
+/**
+ * A side dish or dessert with guest photos (2026-12-03). [key] is the photo
+ * slug of its German name, see [com.lkaesberg.mensaapp.data.MenuStructure.sideKey].
+ */
+@Serializable
+data class SideDish(
+    val key: String,
+    val name: String,
+    @SerialName("photo_paths") val photoPaths: List<String> = emptyList(),
+)
+
+/** A dish's rating as shown in the app. [count] is null for the upstream (Studentenwerk) average. */
+data class ShownRating(val average: Float, val count: Int?)
+
+/**
+ * Our own ratings win; the upstream average is kept in the database but only
+ * shown while nobody has rated the dish in the app.
+ */
+fun Meal.shownRating(): ShownRating? {
+    val own = communityRatingAvg
+    if (communityRatingCount > 0 && own != null && own > 0f) return ShownRating(own, communityRatingCount)
+    val upstream = ratingAvg
+    if (upstream != null && upstream > 0f) return ShownRating(upstream, null)
+    return null
+}
 
 @Serializable
 data class MealDate(

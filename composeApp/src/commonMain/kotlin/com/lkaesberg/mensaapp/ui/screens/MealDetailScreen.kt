@@ -26,6 +26,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Button
@@ -36,6 +39,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -51,6 +56,8 @@ import com.lkaesberg.mensaapp.MealDate
 import com.lkaesberg.mensaapp.MealsAppState
 import com.lkaesberg.mensaapp.containsFavorite
 import com.lkaesberg.mensaapp.containsSide
+import com.lkaesberg.mensaapp.photo.photoCaptureSupported
+import com.lkaesberg.mensaapp.shownRating
 import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.data.MealEnrichment
 import com.lkaesberg.mensaapp.data.MenuStructure
@@ -65,7 +72,11 @@ import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.MonoNumericStyle
 import com.lkaesberg.mensaapp.ui.components.AllergenChips
 import com.lkaesberg.mensaapp.ui.components.DietPip
-import com.lkaesberg.mensaapp.ui.components.PlateFill
+import com.lkaesberg.mensaapp.ui.components.PageDots
+import com.lkaesberg.mensaapp.ui.components.ReportPhotoDialog
+import com.lkaesberg.mensaapp.ui.components.ReportPhotoLink
+import com.lkaesberg.mensaapp.ui.components.PhotoGallery
+import com.lkaesberg.mensaapp.ui.components.mealGallery
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -84,6 +95,7 @@ fun MealDetailScreen(
     state: MealsAppState,
     dateId: String,
     onBack: () -> Unit,
+    onAddPhoto: () -> Unit = {},
 ) {
     val palette = MensaTheme.palette
     val mealsByDate by state.mealsByDate.collectAsState()
@@ -116,6 +128,16 @@ fun MealDetailScreen(
     val enriched = remember(target.id) { MealEnrichment.enrich(target) }
     val key = enriched.cleanTitle.ifBlank { target.meals?.title ?: target.mealId }
     val isFav = favoriteIds.containsFavorite(key) || favoriteIds.containsFavorite(target.meals?.title ?: "")
+    val myRatings by state.myRatings.collectAsState()
+    var ratingError by remember(dateId) { mutableStateOf(false) }
+    val servedOn = remember(target.servedOn) { runCatching { LocalDate.parse(target.servedOn) }.getOrNull() }
+    // A side/dessert counter is several dishes under one name: nothing to photograph or rate as one.
+    val isCounterTarget = MenuStructure.isCounter(target)
+    // Photos only while the dish is on a plan (today, or yesterday evening's upload);
+    // ratings once it has been served — the server enforces both too.
+    val canAddPhoto = photoCaptureSupported && !isCounterTarget && servedOn != null &&
+        servedOn.toEpochDays() in (today.toEpochDays() - 1)..today.toEpochDays()
+    val canRate = !isCounterTarget && servedOn != null && servedOn <= today
     val priceTriple = remember(target.id, target.priceStudents, target.priceEmployees, target.priceGuests, canteenInfo?.slug) {
         PriceResolver.forMealDate(target, canteenInfo)
             ?.let { Triple(it.students, it.employees, it.guests) }
@@ -161,6 +183,15 @@ fun MealDetailScreen(
     }
     val stretchFraction = (stretch.value / maxStretchPx).coerceIn(0f, 1f)
     val gradientAlpha = 1f - stretchFraction
+    // Guest photos (newest first), then the generated image; swipeable when there are several.
+    val gallery = remember(target.meals?.photoPaths, target.meals?.imagePath, target.meals?.imagePathGeneric) {
+        mealGallery(target.meals)
+    }
+    val pagerState = rememberPagerState(pageCount = { gallery.size })
+    var reportPath by remember { mutableStateOf<String?>(null) }
+    reportPath?.let { path ->
+        ReportPhotoDialog(onReport = { state.reportPhoto(path, it) }, onDismiss = { reportPath = null })
+    }
 
     Box(modifier = Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)) {
     LazyColumn(
@@ -174,7 +205,7 @@ fun MealDetailScreen(
                     .fillMaxWidth()
                     .height(baseHeroHeight + stretchDp),
             ) {
-                PlateFill(meal = target.meals, modifier = Modifier.fillMaxSize())
+                PhotoGallery(images = gallery, pagerState = pagerState, modifier = Modifier.fillMaxSize())
                 // Gradient overlay fades out as the user pulls down so the
                 // image can be seen unobstructed.
                 Box(
@@ -205,20 +236,39 @@ fun MealDetailScreen(
                     ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = palette.ink, modifier = Modifier.size(20.dp))
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.95f))
-                            .clickable { state.favoritesManager.toggleFavorite(key) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (isFav) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                            null,
-                            tint = if (isFav) palette.amber else palette.ink,
-                            modifier = Modifier.size(20.dp),
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (canAddPhoto) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.95f))
+                                    .clickable { onAddPhoto() },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    Icons.Filled.PhotoCamera,
+                                    LocalStrings.current.photoAdd,
+                                    tint = palette.ink,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.95f))
+                                .clickable { state.favoritesManager.toggleFavorite(key) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                if (isFav) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                                null,
+                                tint = if (isFav) palette.amber else palette.ink,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
                 Box(
@@ -237,6 +287,12 @@ fun MealDetailScreen(
                         letterSpacing = 0.6.sp,
                     )
                 }
+                // Level with the category pill, on the paper-coloured end of the gradient.
+                PageDots(
+                    count = gallery.size,
+                    current = pagerState.currentPage,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 23.dp),
+                )
             }
         }
         item {
@@ -293,8 +349,9 @@ fun MealDetailScreen(
                         )
                     }
                 }
-                val ratingAvg = target.meals?.ratingAvg
-                if (ratingAvg != null && ratingAvg > 0f) {
+                // Our own ratings once there are any; the Studentenwerk's until then.
+                val shownRating = target.meals?.shownRating()
+                if (shownRating != null) {
                     Spacer(Modifier.height(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -307,12 +364,44 @@ fun MealDetailScreen(
                             modifier = Modifier.size(14.dp),
                         )
                         Text(
-                            text = com.lkaesberg.mensaapp.ui.components.formatRating(ratingAvg) + " / 5,0",
+                            text = com.lkaesberg.mensaapp.ui.components.formatRating(shownRating.average) + " / 5,0",
                             color = palette.sub,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             style = MonoNumericStyle,
                         )
+                        if (shownRating.count != null) {
+                            Text(
+                                text = "· " + LocalStrings.current.ratingsCount(shownRating.count),
+                                color = palette.sub,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+                // Which kind of picture is showing, once guest photos and the generated one are mixed.
+                val shownImage = gallery.getOrNull(pagerState.currentPage)
+                if (shownImage != null && gallery.any { it.byGuests }) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (shownImage.byGuests) Icons.Filled.PhotoCamera else Icons.Filled.AutoAwesome,
+                            contentDescription = null,
+                            tint = palette.sub,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Text(
+                            text = if (shownImage.byGuests) LocalStrings.current.photoFromGuests
+                            else LocalStrings.current.photoAiGenerated,
+                            color = palette.sub,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        shownImage.path?.let { path -> ReportPhotoLink(onClick = { reportPath = path }) }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -337,6 +426,20 @@ fun MealDetailScreen(
                         }
                     }
                 }
+            }
+        }
+        if (canRate) {
+            item {
+                YourRating(
+                    stars = myRatings[target.mealId],
+                    onRate = { stars ->
+                        scope.launch {
+                            if (!state.rateMeal(target.mealId, stars)) ratingError = true
+                        }
+                        ratingError = false
+                    },
+                    error = ratingError,
+                )
             }
         }
         // Sides — locale-aware (English variants from <essen2_eng>, with
@@ -455,6 +558,42 @@ fun MealDetailScreen(
     }
 
     } // wrapper Box
+}
+
+/** Five stars to rate the dish; filled up to the rating this install gave. */
+@Composable
+private fun YourRating(stars: Int?, onRate: (Int) -> Unit, error: Boolean) {
+    val palette = MensaTheme.palette
+    val s = LocalStrings.current
+    Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp)) {
+        Text(
+            text = s.yourRating,
+            color = palette.sub,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (n in 1..5) {
+                val filled = stars != null && n <= stars
+                Box(
+                    modifier = Modifier.size(40.dp).clip(CircleShape).clickable { onRate(n) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (filled) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                        contentDescription = s.rateStars(n),
+                        tint = if (filled) palette.amber else palette.sub,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
+        }
+        if (error) {
+            Text(s.ratingFailed, color = palette.closed, fontSize = 12.sp)
+        }
+    }
 }
 
 @Composable

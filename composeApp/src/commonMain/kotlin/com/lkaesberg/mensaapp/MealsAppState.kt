@@ -1,8 +1,12 @@
 package com.lkaesberg.mensaapp
 
+import com.lkaesberg.mensaapp.community.CommunityRepository
+import com.lkaesberg.mensaapp.community.UploadResult
+import com.lkaesberg.mensaapp.community.deviceIdFrom
 import com.lkaesberg.mensaapp.data.CanteenInfo
 import com.lkaesberg.mensaapp.data.CanteenStaticData
 import com.lkaesberg.mensaapp.data.Locale
+import com.lkaesberg.mensaapp.data.MenuStructure
 import com.lkaesberg.mensaapp.data.UserRole
 import com.lkaesberg.mensaapp.notifications.NotificationScheduler
 import com.russhwolf.settings.Settings
@@ -135,6 +139,12 @@ class MealsAppState(
     private companion object {
         const val DISABLED_CANTEENS_KEY = "disabled_canteens"
         const val LOCALE_KEY = "locale"
+        const val MY_RATINGS_KEY = "my_ratings"
+        /** Guest photos kept per dish or side, as the server does (latest_photo_paths). */
+        const val MAX_PHOTOS = 10
+        const val PHOTO_TERMS_KEY = "photo_terms_accepted_v1"
+        const val HIDDEN_PHOTOS_KEY = "hidden_photos"
+        const val MAX_HIDDEN_PHOTOS = 200
     }
 
     /**
@@ -148,6 +158,120 @@ class MealsAppState(
         _upcomingAcrossCanteens.asStateFlow()
 
     fun selectedInfo(): CanteenInfo? = selectedCanteen.value?.let { CanteenStaticData.matchFor(it.name) }
+
+    // ─── community photos & ratings ───
+
+    val community = CommunityRepository(SupabaseProvider.client().postgrest, deviceIdFrom(settings))
+
+    /** Stars this install gave, by meal id. Only kept locally, to show your own rating. */
+    private val _myRatings = MutableStateFlow(loadMyRatings())
+    val myRatings: StateFlow<Map<String, Int>> = _myRatings.asStateFlow()
+
+    private fun loadMyRatings(): Map<String, Int> =
+        settings.getStringOrNull(MY_RATINGS_KEY).orEmpty().split(",").mapNotNull { entry ->
+            val (id, stars) = entry.split(":").takeIf { it.size == 2 } ?: return@mapNotNull null
+            stars.toIntOrNull()?.takeIf { it in 1..5 }?.let { id to it }
+        }.toMap()
+
+    private fun saveMyRatings(map: Map<String, Int>) {
+        _myRatings.value = map
+        settings.putString(MY_RATINGS_KEY, map.entries.joinToString(",") { "${it.key}:${it.value}" })
+    }
+
+    /** Rates a dish; shows the stars at once and rolls back if the server refuses. */
+    suspend fun rateMeal(mealId: String, stars: Int): Boolean {
+        val before = _myRatings.value
+        saveMyRatings(before + (mealId to stars))
+        val agg = community.rate(mealId, stars)
+        if (agg == null) {
+            saveMyRatings(before)
+            return false
+        }
+        patchMeal(mealId) { it.copy(communityRatingAvg = agg.average, communityRatingCount = agg.count) }
+        return true
+    }
+
+    suspend fun uploadPhoto(mealDate: MealDate, jpeg: ByteArray): UploadResult {
+        val result = community.uploadMealPhoto(mealDate.mealId, mealDate.id, jpeg)
+        if (result is UploadResult.Approved) {
+            patchMeal(mealDate.mealId) { it.copy(photoPaths = (listOf(result.photoPath) + it.photoPaths).take(MAX_PHOTOS)) }
+        }
+        return result
+    }
+
+    /** Guest photos of the sides and desserts on the loaded plan, by side key, newest first. */
+    private val _sidePhotos = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+    val sidePhotos: StateFlow<Map<String, List<String>>> = _sidePhotos.asStateFlow()
+
+    private suspend fun loadSidePhotos(plan: Map<LocalDate, List<MealDate>>) {
+        val keys = plan.values.flatMap { MenuStructure.sideAndDessertNames(it) }.map { MenuStructure.sideKey(it) }
+        if (keys.isEmpty()) return
+        val hidden = hiddenPhotos.value
+        _sidePhotos.value = community.sidePhotos(keys).mapValues { (_, paths) -> paths.filterNot { it in hidden } }
+    }
+
+    /** Whether this install accepted the photo rules (shown before the first upload). */
+    private val _photoTermsAccepted = MutableStateFlow(settings.getBoolean(PHOTO_TERMS_KEY, false))
+    val photoTermsAccepted: StateFlow<Boolean> = _photoTermsAccepted.asStateFlow()
+
+    fun acceptPhotoTerms() {
+        settings.putBoolean(PHOTO_TERMS_KEY, true)
+        _photoTermsAccepted.value = true
+    }
+
+    /** Guest photos this install reported: never shown here again, whatever the server says. */
+    private val _hiddenPhotos = MutableStateFlow(
+        settings.getStringOrNull(HIDDEN_PHOTOS_KEY).orEmpty().split(",").filter { it.isNotBlank() }.toSet(),
+    )
+    val hiddenPhotos: StateFlow<Set<String>> = _hiddenPhotos.asStateFlow()
+
+    /** Reports a guest photo and hides it here; false when the report didn't reach the server. */
+    suspend fun reportPhoto(path: String, reason: String): Boolean {
+        if (community.reportPhoto(path, reason) == null) return false
+        // Newest last; old entries can go, their photos are long out of the galleries.
+        val hidden = (_hiddenPhotos.value - path + path).toList().takeLast(MAX_HIDDEN_PHOTOS).toSet()
+        _hiddenPhotos.value = hidden
+        settings.putString(HIDDEN_PHOTOS_KEY, hidden.joinToString(","))
+        patchMeals { meal -> if (path in meal.photoPaths) meal.copy(photoPaths = meal.photoPaths - path) else meal }
+        _sidePhotos.value = _sidePhotos.value.mapValues { (_, paths) -> paths - path }
+        return true
+    }
+
+    /** Drops photos this install reported from freshly loaded menus. */
+    private fun List<MealDate>.withoutHiddenPhotos(): List<MealDate> {
+        val hidden = _hiddenPhotos.value
+        if (hidden.isEmpty()) return this
+        return map { md ->
+            val meal = md.meals
+            if (meal != null && meal.photoPaths.any { it in hidden }) {
+                md.copy(meals = meal.copy(photoPaths = meal.photoPaths.filterNot { it in hidden }))
+            } else md
+        }
+    }
+
+    suspend fun uploadSidePhoto(name: String, jpeg: ByteArray): UploadResult {
+        val result = community.uploadSidePhoto(name, jpeg)
+        if (result is UploadResult.Approved) {
+            val key = MenuStructure.sideKey(name)
+            _sidePhotos.value += key to (listOf(result.photoPath) + _sidePhotos.value[key].orEmpty()).take(MAX_PHOTOS)
+        }
+        return result
+    }
+
+    /** Applies a change to one dish everywhere it's cached, so screens update without a reload. */
+    private fun patchMeal(mealId: String, change: (Meal) -> Meal) =
+        patchMeals { meal -> if (meal.id == mealId) change(meal) else meal }
+
+    private fun patchMeals(change: (Meal) -> Meal) {
+        fun List<MealDate>.patched() = map { md ->
+            val meal = md.meals ?: return@map md
+            val changed = change(meal)
+            if (changed !== meal) md.copy(meals = changed) else md
+        }
+        _mealsByDate.value = _mealsByDate.value.mapValues { it.value.patched() }
+        _history.value = _history.value.patched()
+        _upcomingAcrossCanteens.value = _upcomingAcrossCanteens.value.mapValues { it.value.patched() }
+    }
 
     fun loadCanteens(scope: CoroutineScope) {
         scope.launch {
@@ -190,9 +314,11 @@ class MealsAppState(
         scope.launch {
             _refreshing.value = true
             try {
-                _mealsByDate.value = repository.fetchMealsForCanteen(canteen.id)
+                val plan = repository.fetchMealsForCanteen(canteen.id).mapValues { it.value.withoutHiddenPhotos() }
+                _mealsByDate.value = plan
                 mealsCanteenId = canteen.id
                 _loadFailed.value = false
+                launch { loadSidePhotos(plan) }
             } catch (e: Throwable) {
                 println("Error fetching meals for canteen ${canteen.id}: ${e.message}")
                 // Keep what's on screen if it's this canteen's plan; never show
@@ -218,7 +344,7 @@ class MealsAppState(
     fun loadHistoryForSelected(scope: CoroutineScope, sinceDays: Int = 90) {
         val canteen = _selectedCanteen.value ?: return
         scope.launch {
-            _history.value = repository.getMealsHistory(canteen.id, sinceDays)
+            _history.value = repository.getMealsHistory(canteen.id, sinceDays).withoutHiddenPhotos()
         }
     }
 
@@ -393,7 +519,7 @@ class MealsAppState(
                     combined[canteen to date] = meals
                 }
             }
-            _upcomingAcrossCanteens.value = combined
+            _upcomingAcrossCanteens.value = combined.mapValues { it.value.withoutHiddenPhotos() }
         }
     }
 }

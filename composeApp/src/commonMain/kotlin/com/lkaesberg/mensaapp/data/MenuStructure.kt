@@ -304,6 +304,12 @@ object MenuStructure {
     private val nonSlugChars = Regex("""[^A-Za-z0-9_]+""")
 
     /** Storage path of a side's photo; the same ASCII-only slug smooth-endpoint writes. */
-    fun sideImagePath(name: String): String =
-        "sides/" + name.trim().replace(nonSlugChars, "_").lowercase() + ".jpg"
+    fun sideImagePath(name: String): String = "sides/" + sideKey(name) + ".jpg"
+
+    /** The slug a side or dessert is known by — its generated photo and its guest photos (side_dishes.key). */
+    fun sideKey(name: String): String = name.trim().replace(nonSlugChars, "_").lowercase()
+
+    /** Every side and dessert on a day's sides and desserts screens, German names as listed there. */
+    fun sideAndDessertNames(meals: List<MealDate>): List<String> =
+        (sideBoard(meals) { "" } + dessertBoard(meals)).flatMap { it.items }.distinct()
 }

@@ -72,9 +72,12 @@ import com.lkaesberg.mensaapp.ui.screens.DishStatsScreen
 import com.lkaesberg.mensaapp.ui.screens.FavoritesScreen
 import com.lkaesberg.mensaapp.ui.screens.FeedScreen
 import com.lkaesberg.mensaapp.ui.screens.MealDetailScreen
+import com.lkaesberg.mensaapp.ui.screens.MealPhotoScreen
 import com.lkaesberg.mensaapp.ui.screens.OnboardingScreen
 import com.lkaesberg.mensaapp.ui.screens.SearchScreen
 import com.lkaesberg.mensaapp.ui.screens.SettingsScreen
+import com.lkaesberg.mensaapp.ui.screens.SidePhotoUploadScreen
+import com.lkaesberg.mensaapp.ui.screens.SidePhotosScreen
 import com.lkaesberg.mensaapp.ui.screens.SidesScreen
 import com.lkaesberg.mensaapp.ui.screens.UpcomingFavoritesScreen
 import kotlinx.coroutines.launch
@@ -167,6 +170,7 @@ fun App(
                     state = state,
                     date = date,
                     onBack = { navController.popBackStackSafely() },
+                    onOpenSide = { key -> navController.navigateSafely(Route.side(date, key)) },
                     desserts = true,
                 )
             }
@@ -179,6 +183,40 @@ fun App(
                     state = state,
                     date = date,
                     onBack = { navController.popBackStackSafely() },
+                    onOpenSide = { key -> navController.navigateSafely(Route.side(date, key)) },
+                )
+            }
+            composable(
+                route = Route.Side,
+                arguments = listOf(
+                    navArgument("date") { type = NavType.StringType },
+                    navArgument("key") { type = NavType.StringType },
+                ),
+            ) { backStackEntry ->
+                val date = backStackEntry.arguments?.read { getString("date") }.orEmpty()
+                val key = backStackEntry.arguments?.read { getString("key") }.orEmpty()
+                SidePhotosScreen(
+                    state = state,
+                    date = date,
+                    sideKey = key,
+                    onBack = { navController.popBackStackSafely() },
+                    onAddPhoto = { navController.navigateSafely(Route.sidePhoto(date, key)) },
+                )
+            }
+            composable(
+                route = Route.SidePhoto,
+                arguments = listOf(
+                    navArgument("date") { type = NavType.StringType },
+                    navArgument("key") { type = NavType.StringType },
+                ),
+            ) { backStackEntry ->
+                val date = backStackEntry.arguments?.read { getString("date") }.orEmpty()
+                val key = backStackEntry.arguments?.read { getString("key") }.orEmpty()
+                SidePhotoUploadScreen(
+                    state = state,
+                    date = date,
+                    sideKey = key,
+                    onClose = { navController.popBackStackSafely() },
                 )
             }
             composable(Route.CanteenPicker) {
@@ -208,6 +246,18 @@ fun App(
                     state = state,
                     dateId = dateId,
                     onBack = { navController.popBackStackSafely() },
+                    onAddPhoto = { navController.navigateSafely(Route.mealPhoto(dateId)) },
+                )
+            }
+            composable(
+                route = Route.MealPhoto,
+                arguments = listOf(navArgument("dateId") { type = NavType.StringType }),
+            ) { backStackEntry ->
+                val dateId = backStackEntry.arguments?.read { getString("dateId") }.orEmpty()
+                MealPhotoScreen(
+                    state = state,
+                    dateId = dateId,
+                    onClose = { navController.popBackStackSafely() },
                 )
             }
             composable(Route.Search) {

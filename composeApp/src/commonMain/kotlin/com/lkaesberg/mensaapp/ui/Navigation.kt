@@ -36,6 +36,7 @@ object Route {
     const val CanteenPicker = "canteens"
     const val CanteenDetail = "canteen/{slug}"
     const val MealDetail = "meal/{dateId}"
+    const val MealPhoto = "meal/{dateId}/photo"
     const val Search = "search"
     const val Archive = "archive"
     const val DishStats = "stats"
@@ -44,9 +45,14 @@ object Route {
     const val Settings = "settings"
     const val Sides = "sides/{date}"
     const val Desserts = "desserts/{date}"
+    const val Side = "side/{date}/{key}"
+    const val SidePhoto = "side/{date}/{key}/photo"
 
     fun canteenDetail(slug: String) = "canteen/$slug"
     fun mealDetail(dateId: String) = "meal/$dateId"
+    fun mealPhoto(dateId: String) = "meal/$dateId/photo"
     fun sides(date: String) = "sides/$date"
     fun desserts(date: String) = "desserts/$date"
+    fun side(date: String, key: String) = "side/$date/$key"
+    fun sidePhoto(date: String, key: String) = "side/$date/$key/photo"
 }

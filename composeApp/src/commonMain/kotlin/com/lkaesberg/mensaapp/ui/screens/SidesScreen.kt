@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
@@ -59,12 +60,14 @@ fun SidesScreen(
     state: MealsAppState,
     date: String,
     onBack: () -> Unit,
+    onOpenSide: (sideKey: String) -> Unit = {},
     desserts: Boolean = false,
 ) {
     val palette = MensaTheme.palette
     val s = LocalStrings.current
     val mealsByDate by state.mealsByDate.collectAsState()
     val sideFavorites by state.favoritesManager.sideFavorites.collectAsState()
+    val sidePhotos by state.sidePhotos.collectAsState()
     val canteen by state.selectedCanteen.collectAsState()
     val userRole by state.userRole.collectAsState()
     val day = remember(date) { runCatching { LocalDate.parse(date) }.getOrNull() }
@@ -137,10 +140,13 @@ fun SidesScreen(
                                         .background(palette.hair),
                                 )
                             }
+                            val key = MenuStructure.sideKey(name)
                             SideRow(
                                 name = name,
+                                guestPaths = sidePhotos[key].orEmpty(),
                                 isFavorite = sideFavorites.containsSide(name),
                                 onToggleFavorite = { state.favoritesManager.toggleSideFavorite(name) },
+                                onOpen = { onOpenSide(key) },
                             )
                         }
                     }
@@ -153,27 +159,40 @@ fun SidesScreen(
 @Composable
 private fun SideRow(
     name: String,
+    guestPaths: List<String>,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     val palette = MensaTheme.palette
     val s = LocalStrings.current
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SidePhoto(name = name, modifier = Modifier.size(80.dp), radius = 12.dp)
-        Text(
-            text = name,
-            color = palette.ink,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            lineHeight = 18.sp,
-            maxLines = 3, // dessert names are whole descriptions
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        SidePhoto(name = name, modifier = Modifier.size(80.dp), radius = 12.dp, guestPath = guestPaths.firstOrNull())
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                color = palette.ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 18.sp,
+                maxLines = 3, // dessert names are whole descriptions
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (guestPaths.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.padding(top = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = palette.sub, modifier = Modifier.size(12.dp))
+                    Text(text = s.photoCount(guestPaths.size), color = palette.sub, fontSize = 12.sp)
+                }
+            }
+        }
         Box(
             modifier = Modifier.size(36.dp).clip(CircleShape).clickable { onToggleFavorite() },
             contentAlignment = Alignment.Center,

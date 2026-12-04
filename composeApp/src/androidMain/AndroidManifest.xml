@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Alarms are cleared on reboot; re-armed by FavoriteAlarmReceiver. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Guest meal photos. Requested when the camera opens. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- The CAMERA permission would otherwise make Play hide the app from devices without one. -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
             android:allowBackup="true"
