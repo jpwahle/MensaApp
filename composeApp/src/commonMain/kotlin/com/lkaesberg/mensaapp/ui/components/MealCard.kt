@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,7 +49,8 @@ import com.lkaesberg.mensaapp.ui.MonoNumericStyle
 
 /**
  * Compact horizontal meal card used by the daily feed.
- * 88×88 image left, content right (eyebrow + title + sides + diet pips + price).
+ * 88×88 image left, content right (eyebrow + title + sauces and extras, then
+ * a small picture per real side + diet pips + price).
  *
  * @param favoriteHint optional inline note like "Favorit · auch Do" rendered
  *                     in an amber chip below the meta row when [isFavorite].
@@ -74,6 +77,8 @@ fun MealCard(
     forceActive: Boolean = false,
     /** Favourite side dishes; a dish served with one gets a star chip naming it. */
     favoriteSides: Set<String> = emptySet(),
+    /** Guest photos of sides by [MenuStructure.sideKey]; the newest replaces the generated picture. */
+    sidePhotos: Map<String, List<String>> = emptyMap(),
 ) {
     val palette = MensaTheme.palette
     val isDeactivated = !forceActive && (mealDate.deactivatedAt != null || forceDeactivated)
@@ -84,6 +89,17 @@ fun MealCard(
     val sidesText = mealDate.meals?.sidesFor(locale).orEmpty()
         .ifEmpty { enriched.sides }
     val withWord = if (locale == com.lkaesberg.mensaapp.data.Locale.De) "mit" else "with"
+    // Real sides (fries, rice, salad) get a small picture; sauces, dressings
+    // and garnishes stay in the "with …" line, as part of the dish.
+    val (plainSides, picturedSides) = remember(mealDate.meals, sidesText) {
+        val german = mealDate.meals?.sidesFor(Locale.De).orEmpty().ifEmpty { enriched.sides }
+        val isBuffet = MenuStructure.isPricedPer100g(mealDate) // a buffet's items aren't sides
+        val parts = sidesText.mapIndexed { i, shown ->
+            val de = if (german.size == sidesText.size) german[i] else shown
+            shown to if (isBuffet) emptyList() else MenuStructure.sideChoices(de)
+        }
+        parts.filter { it.second.isEmpty() }.map { it.first } to parts.filter { it.second.isNotEmpty() }
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -140,16 +156,36 @@ fun MealCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (sidesText.isNotEmpty()) {
+            if (plainSides.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "$withWord " + sidesText.joinToString(", "),
+                    text = "$withWord " + plainSides.joinToString(", "),
                     color = palette.sub,
                     fontSize = 12.sp,
                     lineHeight = 15.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+            if (picturedSides.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                // Just the pictures; the names are on the detail page. Screen
+                // readers still get them.
+                val described = "$withWord " + picturedSides.joinToString(", ") { it.first }
+                Row(
+                    modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = described },
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    // "Maisgemüse oder Bohnensalat" is two choices, two pictures.
+                    picturedSides.flatMap { it.second }.distinct().forEach { choice ->
+                        SidePhoto(
+                            name = choice,
+                            modifier = Modifier.size(24.dp),
+                            radius = 6.dp,
+                            guestPath = sidePhotos[MenuStructure.sideKey(choice)]?.firstOrNull(),
+                        )
+                    }
+                }
             }
             // Buffet counters (Beats&Bites) list several "<dish> auf <base>" pairs.
             val moreAtCounter = mealDate.meals?.alternativesFor(locale).orEmpty().size

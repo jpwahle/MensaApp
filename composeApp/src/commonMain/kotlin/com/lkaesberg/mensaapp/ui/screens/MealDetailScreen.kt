@@ -72,6 +72,7 @@ import com.lkaesberg.mensaapp.ui.MonoNumericStyle
 import com.lkaesberg.mensaapp.ui.components.AllergenChips
 import com.lkaesberg.mensaapp.ui.components.DietPip
 import com.lkaesberg.mensaapp.ui.components.PageDots
+import com.lkaesberg.mensaapp.ui.components.SidePhoto
 import com.lkaesberg.mensaapp.ui.components.ReportPhotoDialog
 import com.lkaesberg.mensaapp.ui.components.ReportPhotoLink
 import com.lkaesberg.mensaapp.ui.components.PhotoGallery
@@ -96,6 +97,7 @@ fun MealDetailScreen(
     val mealsByDate by state.mealsByDate.collectAsState()
     val favoriteIds by state.favoritesManager.favorites.collectAsState()
     val sideFavorites by state.favoritesManager.sideFavorites.collectAsState()
+    val sidePhotos by state.sidePhotos.collectAsState()
     val history by state.history.collectAsState()
     val canteenInfo = state.selectedInfo()
     val userRole by state.userRole.collectAsState()
@@ -432,6 +434,11 @@ fun MealDetailScreen(
                     },
                     favoriteSides = sideFavorites,
                     onToggleFavorite = { state.favoritesManager.toggleSideFavorite(it) },
+                    pictures = shown.mapIndexed { i, side ->
+                        if (isBuffet) emptyList()
+                        else MenuStructure.sideChoices(if (german.size == shown.size) german[i] else side)
+                    },
+                    sidePhotos = sidePhotos,
                 )
                 BulletList(strings.alsoAtCounter, target.meals?.alternativesFor(locale).orEmpty())
             }
@@ -569,6 +576,10 @@ private fun BulletList(
     favoriteKeys: List<String?> = emptyList(),
     favoriteSides: Set<String> = emptySet(),
     onToggleFavorite: (String) -> Unit = {},
+    /** Per entry: German names of the real sides it offers, each shown as a picture in place of the dot. */
+    pictures: List<List<String>> = emptyList(),
+    /** Guest photos by [MenuStructure.sideKey]; the newest replaces the generated picture. */
+    sidePhotos: Map<String, List<String>> = emptyMap(),
 ) {
     if (entries.isEmpty()) return
     val palette = MensaTheme.palette
@@ -582,12 +593,32 @@ private fun BulletList(
         )
         Spacer(Modifier.height(8.dp))
         entries.forEachIndexed { i, entry ->
+            val choices = pictures.getOrNull(i).orEmpty()
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = if (pictures.any { it.isNotEmpty() }) 8.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(palette.forest))
+                if (choices.isNotEmpty()) {
+                    // "Maisgemüse oder Bohnensalat" is two choices, two pictures.
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        choices.forEach { choice ->
+                            SidePhoto(
+                                name = choice,
+                                modifier = Modifier.size(40.dp),
+                                radius = 10.dp,
+                                guestPath = sidePhotos[MenuStructure.sideKey(choice)]?.firstOrNull(),
+                            )
+                        }
+                    }
+                } else if (pictures.any { it.isNotEmpty() }) {
+                    // A sauce among pictured sides: the dot sits where a picture would.
+                    Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(palette.forest))
+                    }
+                } else {
+                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(palette.forest))
+                }
                 Text(entry, color = palette.ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 val key = favoriteKeys.getOrNull(i)
                 if (key != null) {

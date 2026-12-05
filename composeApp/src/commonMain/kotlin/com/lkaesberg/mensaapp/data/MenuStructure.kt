@@ -294,10 +294,15 @@ object MenuStructure {
     fun menuSides(meals: List<MealDate>): List<String> = meals
         .filter { !isCounter(it) && !isPricedPer100g(it) }
         .flatMap { it.meals?.sidesFor(Locale.De).orEmpty() }
-        // "Kartoffelpüree mit Röstzwiebeln oder Bulgur mit Quinoa" offers two sides.
-        .flatMap { it.split(orSeparator) }
-        .filter { isRealSide(it) }
+        .flatMap { sideChoices(it) }
         .distinctBy { it.trim().lowercase() }
+
+    /**
+     * The real sides one side entry offers, German names: "Kartoffelpüree mit
+     * Röstzwiebeln oder Bulgur mit Quinoa" is two, each with its own picture.
+     * Empty for sauces, dressings and garnishes.
+     */
+    fun sideChoices(name: String): List<String> = name.split(orSeparator).filter { isRealSide(it) }
 
     private val orSeparator = Regex("""\s+oder\s+""")
 
