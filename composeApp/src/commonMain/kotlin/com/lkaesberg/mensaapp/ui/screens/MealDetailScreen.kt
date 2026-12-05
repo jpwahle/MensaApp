@@ -434,18 +434,29 @@ fun MealDetailScreen(
                 val isBuffet = MenuStructure.isPricedPer100g(target)
                 val shown = target.meals?.sidesFor(locale).orEmpty().ifEmpty { enriched.sides }
                 val german = target.meals?.sidesFor(Locale.De).orEmpty().ifEmpty { enriched.sides }
+                // A choice ("Maisgemüse oder Bohnensalat mit Schmand") is a row per
+                // side, so each gets its own picture, star and page, the same as on
+                // the sides screen. When the English text doesn't split the same
+                // way, the choice stays one row.
+                val rows = remember(shown, german, isBuffet, locale) {
+                    shown.flatMapIndexed { i, side ->
+                        val de = if (german.size == shown.size) german[i] else side
+                        val deParts = MenuStructure.choiceParts(de)
+                        val shownParts = MenuStructure.choiceParts(side, locale)
+                        if (!isBuffet && deParts.size > 1 && shownParts.size == deParts.size) {
+                            shownParts.zip(deParts).map { (text, name) -> SideLine(text, name) }
+                        } else {
+                            listOf(SideLine(side, de))
+                        }
+                    }
+                }
                 BulletList(
                     label = strings.sides,
-                    entries = shown,
-                    favoriteKeys = shown.mapIndexed { i, side ->
-                        (if (german.size == shown.size) german[i] else side).takeIf { !isBuffet && MenuStructure.isRealSide(it) }
-                    },
+                    entries = rows.map { it.text },
+                    favoriteKeys = rows.map { row -> row.german.takeIf { !isBuffet && MenuStructure.isRealSide(it) } },
                     favoriteSides = sideFavorites,
                     onToggleFavorite = { state.favoritesManager.toggleSideFavorite(it) },
-                    pictures = shown.mapIndexed { i, side ->
-                        if (isBuffet) emptyList()
-                        else MenuStructure.sideChoices(if (german.size == shown.size) german[i] else side)
-                    },
+                    pictures = rows.map { if (isBuffet) emptyList() else MenuStructure.sideChoices(it.german) },
                     sidePhotos = sidePhotos,
                     openableSides = openableSides,
                     onOpenSide = { key -> servedOn?.let { onOpenSide(it.toString(), key) } },
@@ -621,7 +632,8 @@ private fun BulletList(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (choices.isNotEmpty()) {
-                    // "Maisgemüse oder Bohnensalat" is two choices, two pictures.
+                    // A choice the English text doesn't split the same way stays
+                    // one row: two pictures, each opening its own side.
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         choices.forEach { choice ->
                             val key = MenuStructure.sideKey(choice)
@@ -672,6 +684,9 @@ private fun BulletList(
         }
     }
 }
+
+/** One row of a dish's sides: the text shown and its German name (picture, star, page). */
+private data class SideLine(val text: String, val german: String)
 
 @Composable
 private fun PriceCell(label: String, value: String, highlight: Boolean, palette: com.lkaesberg.mensaapp.ui.MensaPalette) {
