@@ -306,6 +306,15 @@ object MenuStructure {
 
     private val orSeparator = Regex("""\s+oder\s+""")
 
+    /**
+     * One side entry split at its "oder" (English "or"), sauces included:
+     * the parts of a choice, each its own row on the meal page.
+     */
+    fun choiceParts(name: String, locale: Locale = Locale.De): List<String> =
+        name.split(if (locale == Locale.De) orSeparator else orSeparatorEn).map { it.trim() }.filter { it.isNotEmpty() }
+
+    private val orSeparatorEn = Regex("""\s+or\s+""")
+
     private val nonSlugChars = Regex("""[^A-Za-z0-9_]+""")
 
     /** Storage path of a side's photo; the same ASCII-only slug smooth-endpoint writes. */
