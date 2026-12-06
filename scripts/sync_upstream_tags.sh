@@ -100,14 +100,23 @@ if [ -z "$new_tags" ]; then
   exit 0
 fi
 
-# shellcheck disable=SC2046 — word splitting of the tag refs is intended
-if ! push_log="$(git push --quiet origin HEAD:main $(for t in $new_tags; do printf ' refs/tags/%s' "$t"; done) 2>&1)"; then
-  printf '%s\n' "$push_log" >&2
-  if printf '%s' "$push_log" | grep -q 'without `workflows` permission'; then
-    echo "::error::The upstream release changes files under .github/workflows/, which GITHUB_TOKEN may never push. Add the SYNC_DEPLOY_KEY repository secret (private key of a write-enabled deploy key) and re-run this workflow. See .github/RELEASING.md."
+# Push main first, then each tag on its own: GitHub creates no push events
+# at all when more than three tags arrive in one push, so a batched push
+# (v1.3.1–v1.3.4 in Dec 2026) would silently skip the App Store release.
+push() {
+  local log
+  if ! log="$(git push --quiet origin "$@" 2>&1)"; then
+    printf '%s\n' "$log" >&2
+    if printf '%s' "$log" | grep -q 'without `workflows` permission'; then
+      echo "::error::The upstream release changes files under .github/workflows/, which GITHUB_TOKEN may never push. Add the SYNC_DEPLOY_KEY repository secret (private key of a write-enabled deploy key) and re-run this workflow. See .github/RELEASING.md."
+    fi
+    exit 1
   fi
-  exit 1
-fi
+}
+push HEAD:main
+for t in $new_tags; do
+  push "refs/tags/$t"
+done
 echo "Pushed main and tags:$new_tags"
 
 [ -n "${SKIP_DISPATCH:-}" ] && exit 0
