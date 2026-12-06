@@ -103,6 +103,7 @@ fun FeedScreen(
     val mealsByDate by state.mealsByDate.collectAsState()
     val favoriteIds by state.favoritesManager.favorites.collectAsState()
     val favoriteSides by state.favoritesManager.sideFavorites.collectAsState()
+    val sidePhotos by state.sidePhotos.collectAsState()
     val userRole by state.userRole.collectAsState()
     val loadFailed by state.loadFailed.collectAsState()
     val refreshing by state.refreshing.collectAsState()
@@ -360,6 +361,7 @@ fun FeedScreen(
                                     SideGroupCard(
                                         group = group,
                                         favoriteSides = favoriteSides,
+                                        sidePhotos = sidePhotos,
                                         onClick = { onOpenSides(pageDate.toString()) },
                                         // A counter has its own price; sides from the menus use
                                         // the canteen's published side price for their kind.
@@ -393,6 +395,7 @@ private fun FeedMealCard(
     onOpenDesserts: (String) -> Unit,
 ) {
     val enriched = remember(md.id) { MealEnrichment.enrich(md) }
+    val sidePhotos by state.sidePhotos.collectAsState()
     val key = enriched.cleanTitle.ifBlank { md.meals?.title ?: md.mealId }
     val isFav = favoriteIds.containsFavorite(key) || favoriteIds.containsFavorite(md.meals?.title ?: "")
     val info = state.selectedInfo()
@@ -409,6 +412,7 @@ private fun FeedMealCard(
             favoriteSides = favoriteSides,
             forceDeactivated = showAsClosed,
             forceActive = forceActive,
+            sidePhotos = sidePhotos,
         )
         return
     }
@@ -426,6 +430,7 @@ private fun FeedMealCard(
         forceDeactivated = showAsClosed,
         forceActive = forceActive,
         favoriteSides = favoriteSides,
+        sidePhotos = sidePhotos,
     )
 }
 
