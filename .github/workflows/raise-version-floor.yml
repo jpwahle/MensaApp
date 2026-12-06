@@ -9,7 +9,7 @@
 # upload is rejected (ITMS-90062, as happened with 1.0.18 vs 1.2.2).
 #
 # Mirrored upstream releases are already handled inside
-# scripts/sync_upstream_tags.sh; when its push uses SYNC_TOKEN this workflow
+# scripts/sync_upstream_tags.sh; when its push uses SYNC_DEPLOY_KEY this workflow
 # fires too and finds nothing to do. It is a no-op when the floor is already
 # at or above the tag.
 name: Raise iOS version floor

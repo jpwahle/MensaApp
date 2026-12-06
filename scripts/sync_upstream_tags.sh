@@ -21,9 +21,8 @@
 #
 # Step 5 is an explicit dispatch because pushes made with GITHUB_TOKEN never
 # trigger `on: push` workflows (GitHub's Actions loop prevention). When the
-# push uses a PAT (SYNC_TOKEN), the tag push triggers them itself and the
-# workflow sets SKIP_DISPATCH. Xcode
-# Cloud's GitHub App webhook is NOT affected by that rule, so the tag push
+# push uses the deploy key (SYNC_DEPLOY_KEY), the tag push triggers them
+# itself and the workflow sets SKIP_DISPATCH. Xcode Cloud's GitHub App webhook is NOT affected by that rule, so the tag push
 # alone is enough to start the build.
 #
 # Environment:
@@ -33,7 +32,7 @@
 #   RELEASE_WORKFLOW   workflow file to dispatch (default release-app-store.yml)
 #   GH_TOKEN           token for `gh workflow run`
 #   UPSTREAM_URL       override the upstream URL (used by tests)
-#   SKIP_DISPATCH      set to skip `gh workflow run` (PAT pushes, tests)
+#   SKIP_DISPATCH      set to skip `gh workflow run` (deploy-key pushes, tests)
 
 set -euo pipefail
 
@@ -105,7 +104,7 @@ fi
 if ! push_log="$(git push --quiet origin HEAD:main $(for t in $new_tags; do printf ' refs/tags/%s' "$t"; done) 2>&1)"; then
   printf '%s\n' "$push_log" >&2
   if printf '%s' "$push_log" | grep -q 'without `workflows` permission'; then
-    echo "::error::The upstream release changes files under .github/workflows/, which GITHUB_TOKEN may never push. Add a SYNC_TOKEN repository secret (fine-grained PAT on this repo: Contents, Workflows and Actions read/write) and re-run this workflow. See .github/RELEASING.md."
+    echo "::error::The upstream release changes files under .github/workflows/, which GITHUB_TOKEN may never push. Add the SYNC_DEPLOY_KEY repository secret (private key of a write-enabled deploy key) and re-run this workflow. See .github/RELEASING.md."
   fi
   exit 1
 fi

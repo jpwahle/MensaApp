@@ -77,7 +77,7 @@ Repo → Settings → Secrets and variables → Actions → **New repository sec
 | `ASC_KEY_ID` | the Key ID |
 | `ASC_PRIVATE_KEY` | full contents of the downloaded `.p8` file |
 | `ANTHROPIC_API_KEY` | *(optional)* enables AI-written EN+DE release notes |
-| `SYNC_TOKEN` | fine-grained PAT, repository `jpwahle/MensaApp` only, permissions **Contents**, **Workflows** and **Actions**: read and write. Lets the upstream sync push releases that change `.github/workflows/` (GITHUB_TOKEN never may). Renew it before it expires. |
+| `SYNC_DEPLOY_KEY` | private key of the write-enabled deploy key "upstream tag sync" (Settings → Deploy keys). Lets the upstream sync push releases that change `.github/workflows/` (GITHUB_TOKEN never may). Doesn't expire. To rotate: `ssh-keygen -t ed25519 -N '' -f k`, add `k.pub` as a deploy key with write access, store `k` in this secret, delete the old key. |
 
 #### 3. Xcode Cloud tag workflow
 
@@ -104,9 +104,9 @@ silently.
 ### Behavior details
 
 - **Upstream sync**: mirrored tags are created by `sync-upstream-tags.yml`
-  and pushed with `SYNC_TOKEN`. That PAT is required whenever an upstream
+  and pushed over SSH with `SYNC_DEPLOY_KEY`. That key is required whenever an upstream
   release touches `.github/workflows/` — GitHub refuses such pushes from
-  `GITHUB_TOKEN` ("without `workflows` permission"). A PAT push triggers the
+  `GITHUB_TOKEN` ("without `workflows` permission"). A deploy-key push triggers the
   App Store and version-floor workflows on its own. Without the secret the
   sync falls back to `GITHUB_TOKEN`, whose pushes can't trigger `on: push`
   workflows, so it then dispatches the App Store workflow explicitly; Xcode
