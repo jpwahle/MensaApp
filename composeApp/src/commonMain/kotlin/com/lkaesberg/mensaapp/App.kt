@@ -247,6 +247,7 @@ fun App(
                     dateId = dateId,
                     onBack = { navController.popBackStackSafely() },
                     onAddPhoto = { navController.navigateSafely(Route.mealPhoto(dateId)) },
+                    onOpenSide = { date, key -> navController.navigateSafely(Route.side(date, key)) },
                 )
             }
             composable(

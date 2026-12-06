@@ -92,6 +92,8 @@ fun MealDetailScreen(
     dateId: String,
     onBack: () -> Unit,
     onAddPhoto: () -> Unit = {},
+    /** Opens a side's own page: the day it is served and its [MenuStructure.sideKey]. */
+    onOpenSide: (date: String, sideKey: String) -> Unit = { _, _ -> },
 ) {
     val palette = MensaTheme.palette
     val mealsByDate by state.mealsByDate.collectAsState()
@@ -128,6 +130,12 @@ fun MealDetailScreen(
     val myRatings by state.myRatings.collectAsState()
     var ratingError by remember(dateId) { mutableStateOf(false) }
     val servedOn = remember(target.servedOn) { runCatching { LocalDate.parse(target.servedOn) }.getOrNull() }
+    // Sides with their own page that day: the page looks the name up on the
+    // day's plan, so only those open.
+    val openableSides = remember(mealsByDate, servedOn) {
+        servedOn?.let { mealsByDate[it] }?.let(MenuStructure::sideAndDessertNames).orEmpty()
+            .mapTo(HashSet()) { MenuStructure.sideKey(it) }
+    }
     // A side/dessert counter is several dishes under one name: nothing to photograph or rate as one.
     val isCounterTarget = MenuStructure.isCounter(target)
     // Photos only while the dish is on a plan (today, or yesterday evening's upload);
@@ -439,6 +447,8 @@ fun MealDetailScreen(
                         else MenuStructure.sideChoices(if (german.size == shown.size) german[i] else side)
                     },
                     sidePhotos = sidePhotos,
+                    openableSides = openableSides,
+                    onOpenSide = { key -> servedOn?.let { onOpenSide(it.toString(), key) } },
                 )
                 BulletList(strings.alsoAtCounter, target.meals?.alternativesFor(locale).orEmpty())
             }
@@ -580,6 +590,9 @@ private fun BulletList(
     pictures: List<List<String>> = emptyList(),
     /** Guest photos by [MenuStructure.sideKey]; the newest replaces the generated picture. */
     sidePhotos: Map<String, List<String>> = emptyMap(),
+    /** [MenuStructure.sideKey]s of the pictured sides that have their own page. */
+    openableSides: Set<String> = emptySet(),
+    onOpenSide: (sideKey: String) -> Unit = {},
 ) {
     if (entries.isEmpty()) return
     val palette = MensaTheme.palette
@@ -594,8 +607,16 @@ private fun BulletList(
         Spacer(Modifier.height(8.dp))
         entries.forEachIndexed { i, entry ->
             val choices = pictures.getOrNull(i).orEmpty()
+            // The row opens its first side; with a choice, each picture opens its own.
+            val rowKey = choices.map { MenuStructure.sideKey(it) }.firstOrNull { it in openableSides }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = if (pictures.any { it.isNotEmpty() }) 8.dp else 10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (rowKey != null) Modifier.clip(RoundedCornerShape(10.dp)).clickable { onOpenSide(rowKey) }
+                        else Modifier,
+                    )
+                    .padding(vertical = if (pictures.any { it.isNotEmpty() }) 8.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -603,11 +624,20 @@ private fun BulletList(
                     // "Maisgemüse oder Bohnensalat" is two choices, two pictures.
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         choices.forEach { choice ->
+                            val key = MenuStructure.sideKey(choice)
                             SidePhoto(
                                 name = choice,
-                                modifier = Modifier.size(40.dp),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .then(
+                                        if (choices.size > 1 && key in openableSides) {
+                                            Modifier.clip(RoundedCornerShape(10.dp)).clickable { onOpenSide(key) }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
                                 radius = 10.dp,
-                                guestPath = sidePhotos[MenuStructure.sideKey(choice)]?.firstOrNull(),
+                                guestPath = sidePhotos[key]?.firstOrNull(),
                             )
                         }
                     }
