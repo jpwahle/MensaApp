@@ -15,13 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.History
@@ -51,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.lkaesberg.mensaapp.MealDate
 import com.lkaesberg.mensaapp.MealsAppState
@@ -77,18 +76,14 @@ import com.lkaesberg.mensaapp.ui.components.ReportPhotoDialog
 import com.lkaesberg.mensaapp.ui.components.ReportPhotoLink
 import com.lkaesberg.mensaapp.ui.components.PhotoGallery
 import com.lkaesberg.mensaapp.ui.components.mealGallery
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
+
+/** Tallest the square hero gets; on wider screens the picture is cropped to this height. */
+private val MAX_HERO_HEIGHT = 560.dp
 
 @Composable
 fun MealDetailScreen(
@@ -143,46 +138,6 @@ fun MealDetailScreen(
             ?.let { Triple(it.students, it.employees, it.guests) }
     }
 
-    val baseHeroHeight = 320.dp
-    val maxStretchDp = 280.dp
-    val maxStretchPx = with(LocalDensity.current) { maxStretchDp.toPx() }
-    val stretch = remember { Animatable(0f) }
-    val stretchScope = rememberCoroutineScope()
-    val nestedScrollConnection = remember(maxStretchPx) {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                // While stretched, an upward swipe (negative y) collapses the
-                // hero before the list begins to scroll.
-                if (source == NestedScrollSource.Drag && stretch.value > 0f && available.y < 0f) {
-                    val consume = minOf(-available.y, stretch.value)
-                    stretchScope.launch { stretch.snapTo(stretch.value - consume) }
-                    return Offset(0f, -consume)
-                }
-                return Offset.Zero
-            }
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                // At the top edge, a pull-down (positive y leftover) grows the hero.
-                if (source == NestedScrollSource.Drag && available.y > 0f) {
-                    val canGrow = (maxStretchPx - stretch.value).coerceAtLeast(0f)
-                    val grow = minOf(available.y, canGrow)
-                    if (grow > 0f) {
-                        stretchScope.launch { stretch.snapTo(stretch.value + grow) }
-                        return Offset(0f, grow)
-                    }
-                }
-                return Offset.Zero
-            }
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                if (stretch.value > 0f) {
-                    stretch.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
-                    return available
-                }
-                return Velocity.Zero
-            }
-        }
-    }
-    val stretchFraction = (stretch.value / maxStretchPx).coerceIn(0f, 1f)
-    val gradientAlpha = 1f - stretchFraction
     // Guest photos (newest first), then the generated image; swipeable when there are several.
     val gallery = remember(target.meals?.photoPaths, target.meals?.imagePath, target.meals?.imagePathGeneric) {
         mealGallery(target.meals)
@@ -193,34 +148,27 @@ fun MealDetailScreen(
         ReportPhotoDialog(onReport = { state.reportPhoto(path, it) }, onDismiss = { reportPath = null })
     }
 
-    Box(modifier = Modifier.fillMaxSize().nestedScroll(nestedScrollConnection)) {
+    Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(palette.paper),
         contentPadding = PaddingValues(bottom = 96.dp),
     ) {
         item {
-            val stretchDp = with(LocalDensity.current) { stretch.value.toDp() }
+            // Square like the photos and generated images, so the whole picture
+            // shows without pulling; capped on wide screens (web, tablets).
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(baseHeroHeight + stretchDp),
+                    .height(min(maxWidth, MAX_HERO_HEIGHT)),
             ) {
                 PhotoGallery(images = gallery, pagerState = pagerState, modifier = Modifier.fillMaxSize())
-                // Gradient overlay fades out as the user pulls down so the
-                // image can be seen unobstructed.
+                // Only behind the buttons, so the photo itself stays uncovered.
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .alpha(gradientAlpha)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.25f),
-                                    Color.Transparent,
-                                    palette.paper.copy(alpha = 0.95f)
-                                ),
-                            )
-                        )
+                        .fillMaxWidth()
+                        .height(96.dp)
+                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.25f), Color.Transparent)))
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -271,33 +219,50 @@ fun MealDetailScreen(
                         }
                     }
                 }
-                Box(
+                // Category pill and page dots share one line, centred on each other.
+                Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(16.dp)
-                        .clip(RoundedCornerShape(100.dp))
-                        .background(palette.amber)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "${MenuStructure.displayCategory(target.category).uppercase()} · ${if ((target.mealPeriod ?: "lunch").lowercase() == "afternoon") "NACHMITTAG" else "MITTAG"}",
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.6.sp,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(100.dp))
+                            .background(palette.amber)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                    ) {
+                        Text(
+                            text = "${MenuStructure.displayCategory(target.category).uppercase()} · ${if ((target.mealPeriod ?: "lunch").lowercase() == "afternoon") "NACHMITTAG" else "MITTAG"}",
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.6.sp,
+                        )
+                    }
+                    // A small dark backing keeps the dots readable on light and
+                    // dark photos alike.
+                    if (gallery.size > 1) {
+                        PageDots(
+                            count = gallery.size,
+                            current = pagerState.currentPage,
+                            color = Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(100.dp))
+                                .background(Color.Black.copy(alpha = 0.35f))
+                                .padding(horizontal = 8.dp, vertical = 7.dp),
+                        )
+                    }
                 }
-                // Level with the category pill, on the paper-coloured end of the gradient.
-                PageDots(
-                    count = gallery.size,
-                    current = pagerState.currentPage,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 23.dp),
-                )
+            }
             }
         }
         item {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
-                Spacer(Modifier.height(8.dp))
+                // The photo ends in a hard edge now, so the title needs room.
+                Spacer(Modifier.height(16.dp))
                 val locale = LocalAppLocale.current
                 // A side/dessert counter is titled by the counter, not by
                 // whichever of its options upstream happened to list first.
