@@ -7,6 +7,16 @@
 # the merged main, pushes, and dispatches the App Store release workflow.
 # Xcode Cloud picks the tag push up on its own via its GitHub App webhook.
 #
+# Pushing needs the SYNC_TOKEN secret: a fine-grained PAT on this repo with
+# Contents, Workflows and Actions read/write. GITHUB_TOKEN can never push a
+# commit that touches .github/workflows/ ("refusing to allow a GitHub App to
+# create or update workflow … without `workflows` permission"), and upstream
+# releases sometimes do (v1.3.1 changed pages.yml). Without the secret the
+# job falls back to GITHUB_TOKEN, which only works for releases that leave
+# the workflows alone. A PAT push also fires `on: push` tag workflows (App
+# Store release, version floor) by itself, so the explicit dispatch is
+# skipped then.
+#
 # Run it manually (Actions → Sync release tags from upstream → Run workflow)
 # to pick a fresh upstream release up immediately instead of waiting for the
 # next scheduled tick.
@@ -39,6 +49,8 @@ jobs:
           ref: main
           fetch-depth: 0
           fetch-tags: true
+          # Persisted for the script's `git push`; see the header comment.
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
 
       - name: "🔄 Mirror new upstream release tags"
         env:
@@ -47,4 +59,7 @@ jobs:
           # builds already shipped as 1.0.<build>); never mirror them.
           MIN_VERSION: '1.1.0'
           GH_TOKEN: ${{ github.token }}
+          # A PAT push triggers release-app-store.yml on its own; dispatching
+          # it as well would submit every release twice.
+          SKIP_DISPATCH: ${{ secrets.SYNC_TOKEN != '' && '1' || '' }}
         run: bash scripts/sync_upstream_tags.sh

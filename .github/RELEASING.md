@@ -77,6 +77,7 @@ Repo → Settings → Secrets and variables → Actions → **New repository sec
 | `ASC_KEY_ID` | the Key ID |
 | `ASC_PRIVATE_KEY` | full contents of the downloaded `.p8` file |
 | `ANTHROPIC_API_KEY` | *(optional)* enables AI-written EN+DE release notes |
+| `SYNC_TOKEN` | fine-grained PAT, repository `jpwahle/MensaApp` only, permissions **Contents**, **Workflows** and **Actions**: read and write. Lets the upstream sync push releases that change `.github/workflows/` (GITHUB_TOKEN never may). Renew it before it expires. |
 
 #### 3. Xcode Cloud tag workflow
 
@@ -103,13 +104,16 @@ silently.
 ### Behavior details
 
 - **Upstream sync**: mirrored tags are created by `sync-upstream-tags.yml`
-  with the repo-scoped `GITHUB_TOKEN`. Such pushes can't trigger `on: push`
-  workflows (GitHub's loop prevention), so the sync dispatches the App Store
-  workflow explicitly; Xcode Cloud's webhook is unaffected and builds the tag
-  either way. If the merge of an upstream release conflicts, the sync run
-  fails with instructions — sync the fork manually, push, and re-run it. If
-  only the final dispatch fails, the tag already exists: start *Release to
-  App Store* manually with that tag.
+  and pushed with `SYNC_TOKEN`. That PAT is required whenever an upstream
+  release touches `.github/workflows/` — GitHub refuses such pushes from
+  `GITHUB_TOKEN` ("without `workflows` permission"). A PAT push triggers the
+  App Store and version-floor workflows on its own. Without the secret the
+  sync falls back to `GITHUB_TOKEN`, whose pushes can't trigger `on: push`
+  workflows, so it then dispatches the App Store workflow explicitly; Xcode
+  Cloud's webhook builds the tag either way. If the merge of an upstream
+  release conflicts, the sync run fails with instructions — sync the fork
+  manually, push, and re-run it. If only the final dispatch fails, the tag
+  already exists: start *Release to App Store* manually with that tag.
 - **Release notes across repos**: the notes generator looks for the GitHub
   release description on this fork first, then on upstream
   (`UPSTREAM_REPOSITORY`), so the release text written for the Play Store is

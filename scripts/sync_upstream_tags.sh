@@ -20,7 +20,9 @@
 #   5. dispatches the App Store release workflow for each new tag.
 #
 # Step 5 is an explicit dispatch because pushes made with GITHUB_TOKEN never
-# trigger `on: push` workflows (GitHub's Actions loop prevention). Xcode
+# trigger `on: push` workflows (GitHub's Actions loop prevention). When the
+# push uses a PAT (SYNC_TOKEN), the tag push triggers them itself and the
+# workflow sets SKIP_DISPATCH. Xcode
 # Cloud's GitHub App webhook is NOT affected by that rule, so the tag push
 # alone is enough to start the build.
 #
@@ -31,7 +33,7 @@
 #   RELEASE_WORKFLOW   workflow file to dispatch (default release-app-store.yml)
 #   GH_TOKEN           token for `gh workflow run`
 #   UPSTREAM_URL       override the upstream URL (used by tests)
-#   SKIP_DISPATCH      set to skip `gh workflow run` (used by tests)
+#   SKIP_DISPATCH      set to skip `gh workflow run` (PAT pushes, tests)
 
 set -euo pipefail
 
@@ -100,7 +102,13 @@ if [ -z "$new_tags" ]; then
 fi
 
 # shellcheck disable=SC2046 — word splitting of the tag refs is intended
-git push --quiet origin HEAD:main $(for t in $new_tags; do printf ' refs/tags/%s' "$t"; done)
+if ! push_log="$(git push --quiet origin HEAD:main $(for t in $new_tags; do printf ' refs/tags/%s' "$t"; done) 2>&1)"; then
+  printf '%s\n' "$push_log" >&2
+  if printf '%s' "$push_log" | grep -q 'without `workflows` permission'; then
+    echo "::error::The upstream release changes files under .github/workflows/, which GITHUB_TOKEN may never push. Add a SYNC_TOKEN repository secret (fine-grained PAT on this repo: Contents, Workflows and Actions read/write) and re-run this workflow. See .github/RELEASING.md."
+  fi
+  exit 1
+fi
 echo "Pushed main and tags:$new_tags"
 
 [ -n "${SKIP_DISPATCH:-}" ] && exit 0
