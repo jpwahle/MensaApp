@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -168,20 +169,22 @@ fun MealCard(
                 )
             }
             if (picturedSides.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 // Just the pictures; the names are on the detail page. Screen
-                // readers still get them.
+                // readers still get them. Same size as on the detail page, big
+                // enough to tell the sides apart; many sides wrap.
                 val described = "$withWord " + picturedSides.joinToString(", ") { it.first }
-                Row(
+                FlowRow(
                     modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = described },
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     // "Maisgemüse oder Bohnensalat" is two choices, two pictures.
                     picturedSides.flatMap { it.second }.distinct().forEach { choice ->
                         SidePhoto(
                             name = choice,
-                            modifier = Modifier.size(24.dp),
-                            radius = 6.dp,
+                            modifier = Modifier.size(40.dp),
+                            radius = 10.dp,
                             guestPath = sidePhotos[MenuStructure.sideKey(choice)]?.firstOrNull(),
                         )
                     }

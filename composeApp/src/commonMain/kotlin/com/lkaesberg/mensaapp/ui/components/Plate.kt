@@ -4,9 +4,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -52,7 +56,7 @@ fun Plate(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
             onLoading = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
-            onFailure = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
+            onFailure = { PlatePlaceholder(palette.moss, palette.forest, missing = true, modifier = Modifier.fillMaxSize()) },
         )
     }
 }
@@ -79,7 +83,7 @@ fun PlateFill(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
             onLoading = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
-            onFailure = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
+            onFailure = { PlatePlaceholder(palette.moss, palette.forest, missing = true, modifier = Modifier.fillMaxSize()) },
         )
     }
 }
@@ -109,18 +113,33 @@ fun SidePhoto(
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop,
             onLoading = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
-            onFailure = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
+            onFailure = { PlatePlaceholder(palette.moss, palette.forest, missing = true, modifier = Modifier.fillMaxSize()) },
         )
     }
 }
 
+/**
+ * The tile behind a picture: plain while it loads, with a fork and knife when
+ * there is no picture (a side whose image isn't generated yet), so it doesn't
+ * read as an empty box.
+ */
 @Composable
 private fun PlatePlaceholder(
     bg: Color,
     accent: Color,
     modifier: Modifier = Modifier,
+    missing: Boolean = false,
 ) {
-    Box(modifier = modifier.background(bg))
+    BoxWithConstraints(modifier = modifier.background(bg), contentAlignment = Alignment.Center) {
+        if (missing) {
+            Icon(
+                imageVector = Icons.Outlined.Restaurant,
+                contentDescription = null,
+                tint = accent.copy(alpha = 0.5f),
+                modifier = Modifier.size((minOf(maxWidth, maxHeight) * 0.4f).coerceIn(12.dp, 64.dp)),
+            )
+        }
+    }
 }
 
 /** Public URL of a file in the mensa-food bucket. */
@@ -150,6 +169,6 @@ internal fun RemoteImage(url: String, modifier: Modifier = Modifier) {
         modifier = modifier,
         contentScale = ContentScale.Crop,
         onLoading = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
-        onFailure = { PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize()) },
+        onFailure = { PlatePlaceholder(palette.moss, palette.forest, missing = true, modifier = Modifier.fillMaxSize()) },
     )
 }
