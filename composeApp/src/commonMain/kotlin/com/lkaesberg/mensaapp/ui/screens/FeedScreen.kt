@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
@@ -107,7 +108,11 @@ fun FeedScreen(
     val userRole by state.userRole.collectAsState()
     val loadFailed by state.loadFailed.collectAsState()
     val refreshing by state.refreshing.collectAsState()
-    val selectedFilters = remember { mutableStateOf<Set<String>>(emptySet()) }
+    // Saveable so a filter survives opening a dish and coming back (and a
+    // rotation): plain remember is dropped when the feed leaves the screen.
+    val selectedFilters = rememberSaveable(
+        saver = listSaver(save = { it.value.toList() }, restore = { mutableStateOf(it.toSet()) }),
+    ) { mutableStateOf<Set<String>>(emptySet()) }
     // Same set the repository sorted by; recomputed here to draw the section headers.
     val staples = remember(mealsByDate) { MenuStructure.staples(mealsByDate.values.flatten()) }
 
