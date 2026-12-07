@@ -130,7 +130,7 @@ fun SidePhotosScreen(
             Spacer(Modifier.height(10.dp))
             val shown = gallery.getOrNull(pagerState.currentPage)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (shown != null) {
+                if (shown != null && !shown.isPlaceholder) {
                     Icon(
                         imageVector = if (shown.byGuests) Icons.Filled.PhotoCamera else Icons.Filled.AutoAwesome,
                         contentDescription = null,

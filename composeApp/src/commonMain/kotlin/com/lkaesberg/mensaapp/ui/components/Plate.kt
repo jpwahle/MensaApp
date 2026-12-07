@@ -176,6 +176,13 @@ internal fun sideAiImageUrl(name: String): String = storageUrl(MenuStructure.sid
 internal fun plateUrl(meal: Meal?): String =
     meal?.photoPaths?.firstOrNull()?.let(::storageUrl) ?: aiImageUrl(meal) ?: storageUrl("mensa.png")
 
+/** The plate placeholder on its own, for a picture that isn't shown. */
+@Composable
+internal fun PlatePlaceholderTile(modifier: Modifier = Modifier) {
+    val palette = MensaTheme.palette
+    PlatePlaceholder(palette.moss, palette.forest, modifier = modifier)
+}
+
 /** Async image with the plate placeholder while loading or missing. */
 @Composable
 internal fun RemoteImage(url: String, modifier: Modifier = Modifier) {

@@ -24,26 +24,43 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.lkaesberg.mensaapp.AiImagery
 import com.lkaesberg.mensaapp.Meal
 import com.lkaesberg.mensaapp.getPlatform
 import kotlinx.coroutines.launch
 import com.lkaesberg.mensaapp.ui.MensaTheme
 
-/** One picture in a dish's gallery: a guest photo ([path] in storage, for reporting), or the generated image. */
+/**
+ * One picture in a dish's gallery: a guest photo ([path] in storage, for reporting), the generated image, or
+ * the [Placeholder] tile where generated images aren't shown (the China storefront, see [AiImagery]).
+ */
 data class GalleryImage(val url: String, val path: String? = null) {
     val byGuests: Boolean get() = path != null
+    val isPlaceholder: Boolean get() = url.isEmpty()
+
+    companion object {
+        /** No picture to load: the plate placeholder. */
+        val Placeholder = GalleryImage("")
+    }
 }
 
-/** Guest photos, newest first, then the generated image. Never empty: falls back to the default plate. */
-fun mealGallery(meal: Meal?): List<GalleryImage> {
+/**
+ * Guest photos, newest first, then the generated image. Never empty: falls back to the default plate. Where
+ * AI-generated photos aren't allowed ([AiImagery]) only the guest photos, else the placeholder tile.
+ */
+fun mealGallery(meal: Meal?, aiAllowed: Boolean = AiImagery.allowed): List<GalleryImage> {
     val guests = meal?.photoPaths.orEmpty().map { GalleryImage(storageUrl(it), path = it) }
+    if (!aiAllowed) return guests.ifEmpty { listOf(GalleryImage.Placeholder) }
     val ai = aiImageUrl(meal)?.let { GalleryImage(it) }
     return (guests + listOfNotNull(ai)).ifEmpty { listOf(GalleryImage(plateUrl(meal))) }
 }
 
-/** Same for a side dish or dessert: its guest photos, then its generated photo. */
-fun sideGallery(name: String, guestPaths: List<String>): List<GalleryImage> =
-    guestPaths.map { GalleryImage(storageUrl(it), path = it) } + GalleryImage(sideAiImageUrl(name))
+/** Same for a side dish or dessert: its guest photos, then its generated photo (not where [AiImagery] says no). */
+fun sideGallery(name: String, guestPaths: List<String>, aiAllowed: Boolean = AiImagery.allowed): List<GalleryImage> {
+    val guests = guestPaths.map { GalleryImage(storageUrl(it), path = it) }
+    if (!aiAllowed) return guests.ifEmpty { listOf(GalleryImage.Placeholder) }
+    return guests + GalleryImage(sideAiImageUrl(name))
+}
 
 /**
  * The pictures of a dish, swipeable when there is more than one. Pair with
@@ -59,14 +76,14 @@ fun PhotoGallery(
     val palette = MensaTheme.palette
     Box(modifier.background(palette.moss)) {
         if (images.size == 1) {
-            RemoteImage(images.first().url, Modifier.fillMaxSize())
+            GalleryPicture(images.first(), Modifier.fillMaxSize())
         } else {
             HorizontalPager(
                 state = pagerState,
                 key = { images.getOrNull(it)?.url ?: it },
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
-                images.getOrNull(page)?.let { RemoteImage(it.url, Modifier.fillMaxSize()) }
+                images.getOrNull(page)?.let { GalleryPicture(it, Modifier.fillMaxSize()) }
             }
             // In the browser a mouse can't drag the pager, so it gets arrows.
             if (isWeb) {
@@ -120,4 +137,10 @@ fun PageDots(count: Int, current: Int, modifier: Modifier = Modifier, color: Col
             )
         }
     }
+}
+
+/** A gallery picture, or the plate placeholder for [GalleryImage.Placeholder]. */
+@Composable
+private fun GalleryPicture(image: GalleryImage, modifier: Modifier = Modifier) {
+    if (image.isPlaceholder) PlatePlaceholderTile(modifier) else RemoteImage(image.url, modifier)
 }
