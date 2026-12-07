@@ -81,6 +81,11 @@ jobs:
           echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
           echo "Releasing $TAG (App Store version ${TAG#v})"
 
+      # The release tooling comes from main, not from the tag: a fix to the
+      # scripts then also applies when an older tag is (re-)submitted.
+      - name: "🧰 Use the release scripts from main"
+        run: git checkout origin/main -- scripts/
+
       - name: "⚙️ Set up Python"
         uses: actions/setup-python@v5
         with:

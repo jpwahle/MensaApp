@@ -17,8 +17,9 @@ then drives the App Store Connect API:
   5. Attach the build and write the "What's New" text for every enabled
      localization (German locales get the German notes, everything else the
      English notes).
-  6. Submit for review. A stale not-yet-in-review submission from a previous
-     release is cancelled and superseded; an actively IN_REVIEW submission is
+  6. Submit for review. A previous release still waiting for review is
+     withdrawn first (before step 4: Apple allows no new version while one is
+     submitted) and its version retargeted; an actively IN_REVIEW submission is
      never touched automatically.
 
 Re-running is safe: every step is get-or-create/patch, and an already
@@ -56,6 +57,10 @@ EDITABLE_VERSION_STATES = {
     "METADATA_REJECTED",
     "INVALID_BINARY",
 }
+
+# appStoreVersions submitted but not yet picked up by App Review: withdrawing
+# their submission makes them editable (DEVELOPER_REJECTED) again.
+PENDING_VERSION_STATES = {"WAITING_FOR_REVIEW", "READY_FOR_REVIEW"}
 
 # reviewSubmissions states that are still open (not COMPLETE/CANCELING).
 OPEN_SUBMISSION_STATES = (
@@ -290,6 +295,77 @@ def ensure_export_compliance(api: AppStoreConnect, build_id: str) -> None:
         )
 
 
+def cancel_submission(api: AppStoreConnect, submission_id: str) -> None:
+    api.request(
+        "PATCH",
+        f"/v1/reviewSubmissions/{submission_id}",
+        body={
+            "data": {
+                "type": "reviewSubmissions",
+                "id": submission_id,
+                "attributes": {"canceled": True},
+            }
+        },
+    )
+
+
+def withdraw_pending_version(
+    api: AppStoreConnect, app_id: str, versions: list[dict], target: str,
+    *, timeout_s: int = 300, poll_s: int = 10,
+) -> list[dict]:
+    """Free the version slot held by an older version still waiting for review.
+
+    Apple allows no new App Store version while another one is submitted
+    (POST /v1/appStoreVersions answers 409 "You cannot create a new version of
+    the App in the current state"). A newer release supersedes it: cancel the
+    open review submission, wait until the older version is editable again,
+    and return the refreshed versions so ensure_version() retargets it. A
+    submission already IN_REVIEW is never touched.
+    """
+    if any(version_state(v) in EDITABLE_VERSION_STATES for v in versions):
+        return versions
+    pending = [
+        v for v in versions
+        if version_state(v) in PENDING_VERSION_STATES
+        and v["attributes"].get("versionString") != target
+    ]
+    if not pending:
+        return versions
+    old = ", ".join(v["attributes"].get("versionString", "?") for v in pending)
+    submissions = api.get(
+        "/v1/reviewSubmissions",
+        **{
+            "filter[app]": app_id,
+            "filter[state]": ",".join(OPEN_SUBMISSION_STATES),
+            "limit": "20",
+        },
+    ).get("data", [])
+    for submission in submissions:
+        state = submission["attributes"].get("state")
+        if state == "IN_REVIEW":
+            fail(
+                f"Version {old} is actively IN_REVIEW. Not cancelling it "
+                f"automatically — let the review finish (or cancel it in App Store "
+                f"Connect), then re-run this workflow to submit {target}."
+            )
+        log(f"Withdrawing review submission {submission['id']} (state {state}) of "
+            f"version {old} so {target} can supersede it.")
+        cancel_submission(api, submission["id"])
+    deadline = time.time() + timeout_s
+    while True:
+        versions = list_versions(api, app_id)
+        if any(version_state(v) in EDITABLE_VERSION_STATES for v in versions):
+            log(f"Version {old} is editable again.")
+            return versions
+        if time.time() > deadline:
+            fail(
+                f"Version {old} did not become editable within {timeout_s // 60} min "
+                f"after its review submission was cancelled. Re-run this workflow "
+                f"once App Store Connect shows it as Developer Rejected."
+            )
+        time.sleep(poll_s)
+
+
 def ensure_version(
     api: AppStoreConnect, app_id: str, versions: list[dict], target: str
 ) -> str:
@@ -445,17 +521,7 @@ def submit_for_review(
             )
         log(f"Cancelling stale review submission {submission['id']} (state {state}) "
             f"so {target} can supersede it.")
-        api.request(
-            "PATCH",
-            f"/v1/reviewSubmissions/{submission['id']}",
-            body={
-                "data": {
-                    "type": "reviewSubmissions",
-                    "id": submission["id"],
-                    "attributes": {"canceled": True},
-                }
-            },
-        )
+        cancel_submission(api, submission["id"])
         cancelled_any = True
     if cancelled_any:
         time.sleep(10)  # give App Store Connect a moment before creating anew
@@ -548,6 +614,7 @@ def main() -> int:
     build_id = wait_for_build(api, app_id, args.version, args.wait_minutes)
     ensure_export_compliance(api, build_id)
 
+    versions = withdraw_pending_version(api, app_id, versions, args.version)
     version_id = ensure_version(api, app_id, versions, args.version)
     attach_build(api, version_id, build_id)
     set_whats_new(api, version_id, notes)
