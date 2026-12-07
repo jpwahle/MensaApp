@@ -10,8 +10,24 @@ Deno.test('main dish lists its real sides and forbids invented ones', () => {
     sides: ['Vegane Jägersauce', 'Zitronenecke'],
   })!;
   assertStringIncludes(p, 'main dish on a plate: Veganes Schnitzel (vegan schnitzel)');
-  assertStringIncludes(p, 'Vegane Jägersauce; Zitronenecke');
-  assertStringIncludes(p, 'no extra bowls');
+  assertStringIncludes(p, 'On the same plate: Vegane Jägersauce; Zitronenecke.');
+  assertStringIncludes(p, 'no side dishes');
+});
+
+Deno.test('main dish is drawn without its real sides: they have their own pictures', () => {
+  const p = buildImagePrompt({
+    title: 'Goldbraun gebratenes Hähnchenschnitzel',
+    course: 'main',
+    sides: ['Champignonsauce mit grünem Pfeffer', 'Pommes frites', 'Maisgemüse oder Bohnensalat mit Schmand'],
+  })!;
+  assertStringIncludes(p, 'On the same plate: Champignonsauce mit grünem Pfeffer.');
+  assert(!p.includes('Pommes'), p);
+  assert(!p.includes('Bohnensalat'), p);
+  assert(!p.includes('plastic tray'), p);
+  // Only real sides: nothing extra on the plate.
+  const plain = buildImagePrompt({ title: 'Rindergulasch', course: 'main', sides: ['Spätzle', 'Rotkohl'] })!;
+  assert(!plain.includes('On the same plate'), plain);
+  assert(!plain.includes('Spätzle') && !plain.includes('Rotkohl'), plain);
 });
 
 Deno.test('side counter is a single bowl, no tray', () => {

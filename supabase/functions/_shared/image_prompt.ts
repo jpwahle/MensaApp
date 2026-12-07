@@ -6,10 +6,14 @@
 // with invented companion bowls, a dessert landed on a dinner plate, and the
 // real accompaniments ("Vegane Jägersauce, Zitronenecke") never reached the
 // model at all. The framing now follows the course and the listed sides are
-// part of the prompt. The white background / tray look is kept so new photos
-// sit next to the existing ones.
+// part of the prompt.
+//
+// Since 2026-12-07 the real sides of a main (fries, potatoes, salads) have
+// pictures of their own, shown next to the dish in the app, so a main's photo
+// is the dish alone on its plate: only what belongs on it (sauce, dip,
+// garnish) is drawn, no side bowls and no tray.
 
-import { Course, isNonDishEntry } from './menu.ts';
+import { Course, isNonDishEntry, isRealSide } from './menu.ts';
 import { stripAllergenParens } from './text.ts';
 
 export interface PromptMeal {
@@ -38,7 +42,10 @@ export function buildImagePrompt(m: PromptMeal): string | null {
   const title = m.title.trim();
   if (!title || isNonDishEntry(title, '')) return null;
   const dish = dishName({ ...m, title });
-  const sides = (m.sides ?? []).filter((s) => s && !SKIP_SIDE_RE.test(s)).slice(0, MAX_SIDES);
+  const listed = (m.sides ?? []).filter((s) => s && !SKIP_SIDE_RE.test(s));
+  const sides = listed.slice(0, MAX_SIDES);
+  // Sauces, dips and garnish: what a main or soup is served with on the plate.
+  const onPlate = listed.filter((s) => !isRealSide(s)).slice(0, MAX_SIDES);
 
   switch (m.course) {
     case 'side':
@@ -53,16 +60,14 @@ export function buildImagePrompt(m: PromptMeal): string | null {
         `Only this dessert — no other dishes, no tray. ${CLOSING}`;
     }
     case 'soup': {
-      const beside = sides.length ? ` Next to the bowl: ${sides.join('; ')}.` : '';
+      const beside = onPlate.length ? ` Next to the bowl: ${onPlate.join('; ')}.` : '';
       return `${BASE} A deep white bowl of ${dish}.${beside} ` +
         `No other food. ${CLOSING}`;
     }
     default: {
-      const withSides = sides.length
-        ? ` Next to it on the tray, on the plate or in small bowls: ${sides.join('; ')}.`
-        : ' No side dishes.';
-      return `${BASE} A white plastic tray with the main dish on a plate: ${dish}.${withSides} ` +
-        `Show only the listed food — no extra bowls, drinks or cutlery. ${CLOSING}`;
+      const withSauce = onPlate.length ? ` On the same plate: ${onPlate.join('; ')}.` : '';
+      return `${BASE} The main dish on a plate: ${dish}.${withSauce} ` +
+        `Only this dish — no side dishes, no bowls, no tray, no drinks or cutlery. ${CLOSING}`;
     }
   }
 }
