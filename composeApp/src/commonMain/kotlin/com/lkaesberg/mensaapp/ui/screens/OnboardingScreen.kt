@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lkaesberg.mensaapp.Meal
 import com.lkaesberg.mensaapp.MealsAppState
+import com.lkaesberg.mensaapp.WhatsNew
 import com.lkaesberg.mensaapp.data.CanteenStaticData
 import com.lkaesberg.mensaapp.ui.MensaPalette
 import com.lkaesberg.mensaapp.ui.MensaTheme
@@ -82,6 +83,8 @@ fun OnboardingScreen(
 
     val finishOnboarding: () -> Unit = {
         state.settings.putBoolean("onboarded", true)
+        // A new user has seen everything there is: no "what's new" after the onboarding.
+        WhatsNew.markSeen(state.settings)
         onComplete()
     }
 
