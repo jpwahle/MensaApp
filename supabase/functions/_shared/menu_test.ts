@@ -246,3 +246,16 @@ Deno.test('photoItemsOf: "A oder B" in a dish offers two sides; sauces at a coun
     ['Pommes frites', 'Reis'],
   );
 });
+
+Deno.test('main: "Gurken-, Fenchel-, Apfelsalat" is one salad, not three items', () => {
+  assertEquals(
+    parseAccompaniments('Aioli-Knoblauch Dip (3,c,g,j), Mini Hash Browns (3), Gurken-, Fenchel-, Apfelsalat (3,g)', 'main'),
+    { sides: ['Aioli-Knoblauch Dip', 'Mini Hash Browns', 'Gurken-, Fenchel-, Apfelsalat'], alternatives: [] },
+  );
+  assertEquals(sideImageFile('Gurken-, Fenchel-, Apfelsalat'), 'gurken_fenchel_apfelsalat.jpg');
+  // A hyphen inside a word is no cut: "Rosmarin-Kartoffeln" stays apart from the next item.
+  assertEquals(
+    parseAccompaniments('Rosmarin-Kartoffeln (5), Apfelsalat (3,g)', 'main').sides,
+    ['Rosmarin-Kartoffeln', 'Apfelsalat'],
+  );
+});

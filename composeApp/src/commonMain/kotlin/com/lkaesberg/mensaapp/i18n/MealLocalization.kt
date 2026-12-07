@@ -22,11 +22,14 @@ fun Meal.descriptionFor(locale: Locale): String =
 fun Meal.sidesFor(locale: Locale): List<String> =
     (if (locale == Locale.En && !sidesEn.isNullOrEmpty()) sidesEn else sides.orEmpty())
         .filterNot { MenuStructure.isConnectorOnly(it) }
+        .let(MenuStructure::joinCutWords)
 
 /** Other options at the same counter (side counters, desserts, buffets). */
 fun Meal.alternativesFor(locale: Locale): List<String> =
-    if (locale == Locale.En && !alternativesEn.isNullOrEmpty()) alternativesEn
-    else alternatives.orEmpty()
+    MenuStructure.joinCutWords(
+        if (locale == Locale.En && !alternativesEn.isNullOrEmpty()) alternativesEn
+        else alternatives.orEmpty(),
+    )
 
 fun MealDate.titleFor(locale: Locale): String =
     meals?.titleFor(locale) ?: ""

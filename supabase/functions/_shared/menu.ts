@@ -98,10 +98,29 @@ function tidy(s: string): string {
   return s.replace(/\s+/g, ' ').replace(/\s+([,.;:])/g, '$1').replace(/^[\s,.;:]+|[\s,.;:]+$/g, '').trim();
 }
 
+// "Gurken-, Fenchel-, Apfelsalat" is one salad: a word cut short with a hyphen
+// takes the end of the next one, so it isn't an item of its own.
+const TRUNCATED_RE = /\p{L}-$/u;
+
+/** Comma split that keeps "Gurken-, Fenchel-, Apfelsalat" together. */
+export function commaParts(text: string): string[] {
+  const parts: string[] = [];
+  let carry = '';
+  for (const raw of text.split(',')) {
+    const p = raw.trim();
+    carry = carry ? `${carry}, ${p}` : p;
+    if (TRUNCATED_RE.test(p)) continue;
+    parts.push(carry);
+    carry = '';
+  }
+  if (carry) parts.push(carry);
+  return parts;
+}
+
 function tokenize(raw: string): Token[] {
   const stripped = raw.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ');
   const out: Token[] = [];
-  for (const part of stripped.split(',')) {
+  for (const part of commaParts(stripped)) {
     const p = tidy(part);
     if (!p || CODE_RE.test(p) || p.startsWith('(') || p.endsWith(')')) continue;
     const bare = CONNECTOR_WORDS[p.toLowerCase()];

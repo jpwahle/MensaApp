@@ -179,6 +179,25 @@ object MenuStructure {
 
     fun isConnectorOnly(side: String): Boolean = side.trim().lowercase() in connectorWords
 
+    /**
+     * "Gurken-, Fenchel-, Apfelsalat" is one salad: a word cut short with a
+     * hyphen takes the end of the next one. Rows synced before 2026-12-07 have
+     * it split at the commas; this puts it back together.
+     */
+    fun joinCutWords(items: List<String>): List<String> {
+        val out = ArrayList<String>(items.size)
+        var carry = ""
+        for (item in items) {
+            val p = item.trim()
+            carry = if (carry.isEmpty()) p else "$carry, $p"
+            if (p.length >= 2 && p.endsWith("-") && p[p.length - 2].isLetter()) continue
+            out += carry
+            carry = ""
+        }
+        if (carry.isNotEmpty()) out += carry
+        return out
+    }
+
     // ─── Real side dishes ───
     // Mirror of isRealSide() in supabase/functions/_shared/menu.ts (see the
     // reasoning there) — keep the two in step. German names only.

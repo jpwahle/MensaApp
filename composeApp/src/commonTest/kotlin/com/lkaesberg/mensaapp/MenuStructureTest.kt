@@ -293,4 +293,18 @@ class MenuStructureTest {
         assertTrue(MenuStructure.isNonDish("Heute leider geschlossen"))
         assertFalse(MenuStructure.isNonDish("Veganes Schnitzel"))
     }
+
+    @Test
+    fun cutWordJoinsTheNextSide() {
+        // Synced before 2026-12-07: "Gurken-, Fenchel-, Apfelsalat (3,g)" split at its commas.
+        assertEquals(
+            listOf("Mini Hash Browns", "Gurken-, Fenchel-, Apfelsalat"),
+            MenuStructure.joinCutWords(listOf("Mini Hash Browns", "Gurken-", "Fenchel-", "Apfelsalat")),
+        )
+        assertEquals(
+            listOf("Rosmarin-Kartoffeln", "Apfelsalat"),
+            MenuStructure.joinCutWords(listOf("Rosmarin-Kartoffeln", "Apfelsalat")),
+        )
+        assertEquals("sides/gurken_fenchel_apfelsalat.jpg", MenuStructure.sideImagePath("Gurken-, Fenchel-, Apfelsalat"))
+    }
 }
