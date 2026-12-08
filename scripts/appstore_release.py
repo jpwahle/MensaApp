@@ -25,6 +25,10 @@ then drives the App Store Connect API:
 Re-running is safe: every step is get-or-create/patch, and an already
 submitted/live target version exits successfully as a no-op.
 
+Transient API failures (a timeout, a dropped connection, HTTP 429 or 5xx) are
+retried with backoff: reads and attribute updates directly, creates and state
+changes only after checking that the failed attempt did not go through.
+
 Environment (required):
   ASC_ISSUER_ID     App Store Connect API issuer ID
   ASC_KEY_ID        App Store Connect API key ID
@@ -40,6 +44,7 @@ import json
 import os
 import sys
 import time
+from collections.abc import Callable
 
 import jwt  # PyJWT with the [crypto] extra
 import requests
@@ -69,6 +74,19 @@ OPEN_SUBMISSION_STATES = (
     "IN_REVIEW",
     "UNRESOLVED_ISSUES",
 )
+
+# A single slow answer must not fail a release that already waited for its
+# build (v1.3.8: POST /v1/appStoreVersions hit the 60 s read timeout).
+TRANSIENT_STATUSES = {429, 500, 502, 503, 504}
+MAX_ATTEMPTS = 4
+
+
+def retry_delay(attempt: int) -> int:
+    return 10 * 2 ** (attempt - 1)  # 10 s, 20 s, 40 s
+
+
+class TransientError(Exception):
+    """A request App Store Connect may or may not have applied."""
 
 
 def log(message: str) -> None:
@@ -115,15 +133,47 @@ class AppStoreConnect:
         params: dict | None = None,
         body: dict | None = None,
         ok_statuses: tuple[int, ...] = (200, 201, 204),
+        retry: bool = True,
     ) -> dict | None:
-        response = self.session.request(
-            method,
-            f"{BASE_URL}{path}",
-            params=params,
-            json=body,
-            headers={"Authorization": f"Bearer {self._bearer()}"},
-            timeout=60,
-        )
+        """Send one request; retry=False raises TransientError instead of retrying.
+
+        Reads and attribute PATCHes are retried here: sending them twice does no
+        harm. Creates and state changes go through write_once(), which checks
+        what App Store Connect applied before it sends them again.
+        """
+        attempts = MAX_ATTEMPTS if retry else 1
+        for attempt in range(1, attempts + 1):
+            try:
+                response = self.session.request(
+                    method,
+                    f"{BASE_URL}{path}",
+                    params=params,
+                    json=body,
+                    headers={"Authorization": f"Bearer {self._bearer()}"},
+                    timeout=60,
+                )
+            except (requests.Timeout, requests.ConnectionError) as error:
+                response = None
+                problem = type(error).__name__
+            else:
+                if response.status_code not in TRANSIENT_STATUSES:
+                    break
+                problem = f"HTTP {response.status_code}"
+            if not retry:
+                raise TransientError(f"App Store Connect API {method} {path}: {problem}")
+            if attempt == attempts:
+                if response is None:
+                    fail(
+                        f"App Store Connect API {method} {path} failed {attempts} "
+                        f"times (last: {problem}). Re-running this workflow is safe."
+                    )
+                break  # report the last HTTP error below
+            delay = retry_delay(attempt)
+            log(
+                f"App Store Connect API {method} {path}: {problem}; "
+                f"retrying in {delay} s ({attempt}/{attempts - 1})."
+            )
+            time.sleep(delay)
         if response.status_code not in ok_statuses:
             detail = ""
             try:
@@ -166,6 +216,41 @@ class AppStoreConnect:
 # --------------------------------------------------------------------------
 # Helpers
 # --------------------------------------------------------------------------
+
+def write_once(
+    api: AppStoreConnect,
+    method: str,
+    path: str,
+    body: dict,
+    applied: Callable[[], dict | None],
+    what: str,
+) -> dict | None:
+    """Send a create or a state change, never blindly twice.
+
+    After a timeout or a 5xx App Store Connect may have applied the request
+    anyway, and sending it again would answer 409 or make a duplicate. So
+    before every new attempt applied() looks for its result: the resource as
+    {"data": ...} (or {} when there is nothing to return), or None to send again.
+    """
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            return api.request(method, path, body=body, retry=False)
+        except TransientError as error:
+            if attempt == MAX_ATTEMPTS:
+                fail(
+                    f"{error}: {MAX_ATTEMPTS} attempts to {what} failed. "
+                    "Re-running this workflow is safe."
+                )
+            delay = retry_delay(attempt)
+            log(f"{error}; checking in {delay} s whether it went through.")
+            time.sleep(delay)
+            result = applied()
+            if result is not None:
+                log(f"The request to {what} went through after all.")
+                return result
+            log(f"It did not; sending it again ({attempt + 1}/{MAX_ATTEMPTS}).")
+    return None  # unreachable: the last attempt returns or fails
+
 
 def version_key(version_string: str) -> tuple[int, int, int] | None:
     parts = version_string.split(".")
@@ -277,12 +362,16 @@ def wait_for_build(
         time.sleep(60)
 
 
-def ensure_export_compliance(api: AppStoreConnect, build_id: str) -> None:
+def uses_non_exempt_encryption(api: AppStoreConnect, build_id: str) -> bool | None:
     build = api.get(f"/v1/builds/{build_id}", **{"fields[builds]": "usesNonExemptEncryption"})
-    uses = build.get("data", {}).get("attributes", {}).get("usesNonExemptEncryption")
-    if uses is None:
+    return build.get("data", {}).get("attributes", {}).get("usesNonExemptEncryption")
+
+
+def ensure_export_compliance(api: AppStoreConnect, build_id: str) -> None:
+    if uses_non_exempt_encryption(api, build_id) is None:
         log("Build has no export-compliance answer; setting usesNonExemptEncryption=false.")
-        api.request(
+        write_once(
+            api,
             "PATCH",
             f"/v1/builds/{build_id}",
             body={
@@ -292,11 +381,21 @@ def ensure_export_compliance(api: AppStoreConnect, build_id: str) -> None:
                     "attributes": {"usesNonExemptEncryption": False},
                 }
             },
+            applied=lambda: (
+                {} if uses_non_exempt_encryption(api, build_id) is not None else None
+            ),
+            what="set the build's export-compliance answer",
         )
 
 
+def submission_state(api: AppStoreConnect, submission_id: str) -> str:
+    submission = api.get(f"/v1/reviewSubmissions/{submission_id}")
+    return submission.get("data", {}).get("attributes", {}).get("state") or ""
+
+
 def cancel_submission(api: AppStoreConnect, submission_id: str) -> None:
-    api.request(
+    write_once(
+        api,
         "PATCH",
         f"/v1/reviewSubmissions/{submission_id}",
         body={
@@ -306,6 +405,11 @@ def cancel_submission(api: AppStoreConnect, submission_id: str) -> None:
                 "attributes": {"canceled": True},
             }
         },
+        applied=lambda: (
+            {} if submission_state(api, submission_id) in ("CANCELING", "COMPLETE")
+            else None
+        ),
+        what=f"cancel review submission {submission_id}",
     )
 
 
@@ -415,7 +519,15 @@ def ensure_version(
         return version_id
 
     log(f"Creating App Store version {target}.")
-    created = api.request(
+
+    def created_already() -> dict | None:
+        for version in list_versions(api, app_id):
+            if version["attributes"].get("versionString") == target:
+                return {"data": version}
+        return None
+
+    created = write_once(
+        api,
         "POST",
         "/v1/appStoreVersions",
         body={
@@ -431,6 +543,8 @@ def ensure_version(
                 },
             }
         },
+        applied=created_already,
+        what=f"create App Store version {target}",
     )
     return created["data"]["id"]
 
@@ -503,7 +617,7 @@ def submit_for_review(
     ).get("data", [])
 
     submission_id = None
-    cancelled_any = False
+    cancelled: set[str] = set()
     for submission in open_submissions:
         state = submission["attributes"].get("state")
         if submission_contains_version(api, submission["id"], version_id):
@@ -522,12 +636,26 @@ def submit_for_review(
         log(f"Cancelling stale review submission {submission['id']} (state {state}) "
             f"so {target} can supersede it.")
         cancel_submission(api, submission["id"])
-        cancelled_any = True
-    if cancelled_any:
+        cancelled.add(submission["id"])
+    if cancelled:
         time.sleep(10)  # give App Store Connect a moment before creating anew
 
     if submission_id is None:
-        created = api.request(
+
+        def draft_created_already() -> dict | None:
+            drafts = api.get(
+                "/v1/reviewSubmissions",
+                **{
+                    "filter[app]": app_id,
+                    "filter[state]": "READY_FOR_REVIEW",
+                    "limit": "20",
+                },
+            ).get("data", [])
+            fresh = [draft for draft in drafts if draft["id"] not in cancelled]
+            return {"data": fresh[0]} if fresh else None
+
+        created = write_once(
+            api,
             "POST",
             "/v1/reviewSubmissions",
             body={
@@ -539,11 +667,14 @@ def submit_for_review(
                     },
                 }
             },
+            applied=draft_created_already,
+            what="create a review submission",
         )
         submission_id = created["data"]["id"]
 
     if not submission_contains_version(api, submission_id, version_id):
-        api.request(
+        write_once(
+            api,
             "POST",
             "/v1/reviewSubmissionItems",
             body={
@@ -565,9 +696,15 @@ def submit_for_review(
                     },
                 }
             },
+            applied=lambda: (
+                {} if submission_contains_version(api, submission_id, version_id)
+                else None
+            ),
+            what=f"add version {target} to review submission {submission_id}",
         )
 
-    api.request(
+    write_once(
+        api,
         "PATCH",
         f"/v1/reviewSubmissions/{submission_id}",
         body={
@@ -577,6 +714,11 @@ def submit_for_review(
                 "attributes": {"submitted": True},
             }
         },
+        applied=lambda: (
+            {} if submission_state(api, submission_id) in ("WAITING_FOR_REVIEW", "IN_REVIEW")
+            else None
+        ),
+        what=f"submit review submission {submission_id}",
     )
 
 
