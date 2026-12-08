@@ -13,6 +13,6 @@ plugins {
 // ./gradlew kotlinWasmUpgradeYarnLock
 plugins.withType<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnPlugin> {
     the<org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension>().apply {
-        resolution("ws", "8.21.0") // GHSA: memory disclosure (<8.20.1), fragment DoS (<8.21.0)
+        resolution("ws", "8.23.1") // GHSA: memory disclosure (<8.20.1), fragment DoS (<8.21.0), pong DoS (<8.23.0)
     }
 }
