@@ -192,6 +192,10 @@ data class Strings(
     val ratingsCount: (Int) -> String,
     val rateStars: (Int) -> String,    // accessibility label of each star
     val ratingFailed: String,
+
+    // What's new after an update
+    val whatsNewTitle: String,
+    val whatsNewGotIt: String,
 )
 
 val StringsDe = Strings(
@@ -371,6 +375,8 @@ val StringsDe = Strings(
     ratingsCount = { n -> if (n == 1) "1 Bewertung" else "$n Bewertungen" },
     rateStars = { n -> if (n == 1) "1 Stern" else "$n Sterne" },
     ratingFailed = "Bewertung konnte nicht gespeichert werden.",
+    whatsNewTitle = "Neu in der App",
+    whatsNewGotIt = "Alles klar",
 )
 
 val StringsEn = Strings(
@@ -550,6 +556,8 @@ val StringsEn = Strings(
     ratingsCount = { n -> if (n == 1) "1 rating" else "$n ratings" },
     rateStars = { n -> if (n == 1) "1 star" else "$n stars" },
     ratingFailed = "Your rating couldn't be saved.",
+    whatsNewTitle = "What's new",
+    whatsNewGotIt = "Got it",
 )
 
 fun Strings.sideKindLabel(kind: SideKind): String = when (kind) {

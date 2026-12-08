@@ -64,6 +64,7 @@ import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.Route
 import com.lkaesberg.mensaapp.ui.SystemBarThemeEffect
 import com.lkaesberg.mensaapp.ui.navigateSafely
+import com.lkaesberg.mensaapp.ui.components.WhatsNewSheet
 import com.lkaesberg.mensaapp.ui.popBackStackSafely
 import com.lkaesberg.mensaapp.ui.screens.AllMealsArchiveScreen
 import com.lkaesberg.mensaapp.ui.screens.CanteenDetailScreen
@@ -105,6 +106,8 @@ fun App(
     }
     var isDarkMode by remember { mutableStateOf(settings.getBoolean("dark_mode", false)) }
     val onboarded = remember { settings.getBoolean("onboarded", false) }
+    // The biggest changes of the last bigger update, once; empty for new users.
+    var whatsNew by remember { mutableStateOf(WhatsNew.pending(settings)) }
     val locale by state.locale.collectAsState()
 
     MensaAppTheme(useDarkTheme = isDarkMode) {
@@ -306,6 +309,15 @@ fun App(
                 onNavigate = { route ->
                     menuOpen = false
                     navController.navigateSafely(route)
+                },
+            )
+        }
+        if (whatsNew.isNotEmpty()) {
+            WhatsNewSheet(
+                highlights = whatsNew,
+                onDismiss = {
+                    WhatsNew.markSeen(settings)
+                    whatsNew = emptyList()
                 },
             )
         }
