@@ -164,7 +164,7 @@ fun DishStatsScreen(
                         .padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(s, color = if (active) Color.White else palette.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(s, color = if (active) palette.onAccent else palette.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -229,13 +229,13 @@ private fun DishStatRow(
                     .size(18.dp)
                     .padding(0.dp)
                     .clip(CircleShape)
-                    .background(if (rank <= 3) palette.forest else Color.White)
-                    .border(1.5.dp, Color.White, CircleShape),
+                    .background(if (rank <= 3) palette.forest else palette.surface)
+                    .border(1.5.dp, palette.surface, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = rank.toString(),
-                    color = if (rank <= 3) Color.White else palette.sub,
+                    color = if (rank <= 3) palette.onAccent else palette.sub,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
                 )

@@ -99,7 +99,7 @@ fun WhatsNewSheet(highlights: List<Highlight>, onDismiss: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(100.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
                 contentPadding = PaddingValues(vertical = 14.dp),
             ) {
                 Text(s.whatsNewGotIt, fontWeight = FontWeight.Bold, fontSize = 14.sp)

@@ -74,7 +74,7 @@ fun EmptyState(
                 onClick = onAction,
                 enabled = actionEnabled,
                 shape = RoundedCornerShape(100.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
             ) {
                 Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))

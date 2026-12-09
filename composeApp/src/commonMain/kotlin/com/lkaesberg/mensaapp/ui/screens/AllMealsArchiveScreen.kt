@@ -199,7 +199,7 @@ fun AllMealsArchiveScreen(
                                     .background(palette.forest),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(letter, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(letter, color = palette.onAccent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                             }
                             Box(modifier = Modifier.weight(1f).height(1.dp).background(palette.hair))
                             Text("${groupItems.size}", color = palette.sub, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)

@@ -89,7 +89,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 option.longLabel,
-                                color = if (active) Color.White else palette.ink,
+                                color = if (active) palette.onAccent else palette.ink,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -130,7 +130,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 label,
-                                color = if (active) Color.White else palette.ink,
+                                color = if (active) palette.onAccent else palette.ink,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                             )
@@ -204,7 +204,7 @@ fun SettingsScreen(
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(label, color = if (active) Color.White else palette.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(label, color = if (active) palette.onAccent else palette.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -231,7 +231,7 @@ fun SettingsScreen(
                         ) {
                             Text(
                                 text = "${hour.toString().padStart(2, '0')}:00",
-                                color = if (active) Color.White else palette.ink,
+                                color = if (active) palette.onAccent else palette.ink,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                             )

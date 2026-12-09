@@ -160,7 +160,7 @@ fun SearchScreen(
                     DietPip(kind = kind, size = 13.dp)
                     Text(
                         text = com.lkaesberg.mensaapp.ui.DietColors.longLabel(kind),
-                        color = if (active) Color.White else palette.ink,
+                        color = if (active) palette.onAccent else palette.ink,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                     )

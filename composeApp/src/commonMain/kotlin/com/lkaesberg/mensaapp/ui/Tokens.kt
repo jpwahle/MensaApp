@@ -40,6 +40,11 @@ data class MensaPalette(
     val hairWarm: Color,
     val open: Color,
     val closed: Color,
+    /**
+     * Text and icons on [forest] or [amber]: white in light mode, near-black in
+     * dark mode, where both accents turn pale and white on them can't be read.
+     */
+    val onAccent: Color,
     val isDark: Boolean,
 )
 
@@ -61,6 +66,7 @@ val LightMensaPalette = MensaPalette(
     hairWarm = Color(0xFFE8E1CF),
     open = Color(0xFF5A9A6A),
     closed = Color(0xFFB86B5E),
+    onAccent = Color.White,
     isDark = false,
 )
 
@@ -82,6 +88,7 @@ val DarkMensaPalette = MensaPalette(
     hairWarm = Color(0xFF332E22),
     open = Color(0xFF8DC9A8),
     closed = Color(0xFFE08A7B),
+    onAccent = Color(0xFF11201A),
     isDark = true,
 )
 
