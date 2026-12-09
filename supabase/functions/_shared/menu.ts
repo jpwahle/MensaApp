@@ -46,6 +46,62 @@ export function isNonDishEntry(title: string, category: string): boolean {
   return !category.trim() && /\b(geschlossen|closed)\b/i.test(title);
 }
 
+// For holiday dishes the title is only a label, "Weihnachtsmenü", and the dish
+// is the first item of essen2 ("Knusprig gebratene Flugentenkeule, Orangensauce,
+// …"). Images and guest photos are matched by title, so on 2026-12-09 every
+// Christmas dish showed the same picture and the same guest photo, and the dish
+// itself was listed as a side. One canteen already writes the title as
+// "Weihnachtsmenü Veganes Schnitzel (3,a.1,a)"; foldMenuLabel brings the
+// others into that form, allergen codes included, so the same dish gets the
+// same title everywhere.
+const MENU_LABEL_RE = /^\p{L}*men(?:ü|ue)$/iu;
+// The label in front of a folded dish: "Weihnachtsmenü …", "Christmas menu: …".
+const LABEL_PREFIX_RE = /^(?:\p{L}*men(?:ü|ue)\s+|[\p{L} ]*?\bmenu:\s+)/iu;
+
+/** "Weihnachtsmenü": a German title that names an occasion, not a dish. */
+export function isMenuLabel(title: string): boolean {
+  return MENU_LABEL_RE.test(title.replace(/\s*\([^)]*\)/g, '').trim());
+}
+
+/** Up to the first comma outside parentheses — "(3,a.1,a)" stays with its item — and the rest. */
+function splitFirstItem(text: string): [string, string] {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '(') depth++;
+    else if (c === ')') depth = Math.max(0, depth - 1);
+    else if (c === ',' && depth === 0) return [text.slice(0, i).trim(), text.slice(i + 1).trim()];
+  }
+  return [text.trim(), ''];
+}
+
+/**
+ * Moves the dish from the description into a label-only title:
+ * ("Weihnachtsmenü", "Flugentenkeule, Orangensauce (g)") →
+ * ("Weihnachtsmenü Flugentenkeule", "Orangensauce (g)"). Any other title
+ * comes back unchanged. The English row has no label to test ("Christmas
+ * menu"): fold it with [isLabel] true when the German one was folded.
+ */
+export function foldMenuLabel(
+  title: string,
+  description: string,
+  joiner = ' ',
+  isLabel = isMenuLabel(title),
+): { title: string; description: string } {
+  if (!isLabel) return { title, description };
+  const [dish, rest] = splitFirstItem(description);
+  const name = dish.replace(/\s*\([^)]*\)/g, '').trim();
+  if (!name || TRUNCATED_RE.test(name) || LEADING_CONNECTOR_RE.test(name) || /^(oder|or|und|and)$/i.test(name)) {
+    return { title, description };
+  }
+  return { title: `${title.trim()}${joiner}${dish}`, description: rest };
+}
+
+/** The dish without its "Weihnachtsmenü"/"Christmas menu:" in front, for the image prompt. */
+export function withoutMenuLabel(title: string): string {
+  return title.replace(LABEL_PREFIX_RE, '').trim() || title;
+}
+
 export interface Accompaniments {
   /** Served with the dish itself (for a dessert: its topping). */
   sides: string[];

@@ -31,7 +31,7 @@ import {
 } from '../_shared/supabase.ts';
 import { CANTEEN_SLUGS, CANTEEN_EXTERNAL_IDS, resolveKnownCanteen } from '../_shared/canteens.ts';
 import { CODE_RE, parseEuroCents, stripAllergenParens } from '../_shared/text.ts';
-import { classifyCourse, Course, isNonDishEntry, parseAccompaniments } from '../_shared/menu.ts';
+import { classifyCourse, Course, foldMenuLabel, isNonDishEntry, parseAccompaniments } from '../_shared/menu.ts';
 
 const URL_BASE = 'https://app.studentenwerk-goettingen.de/api/mensaplanAll';
 const SCRAPE_CONCURRENCY = 4;
@@ -148,20 +148,29 @@ function parseSpeise(speise: Element, mensaName: string): Speise | null {
   const date = txt(speise, 'date');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
 
-  const rawTitle = txt(speise, 'essen');
+  const essen = txt(speise, 'essen');
   // The API returns placeholder <speise> entries for empty "Last Minute"
   // category slots (everything blank). They dedup to the same empty-title
   // meals row across canteens, which then collides on the legacy
   // (meal_id, canteen_id, served_on) UNIQUE — and they're not menu items
   // anyway. Skip them.
-  if (!rawTitle.trim()) return null;
+  if (!essen.trim()) return null;
   const category = txt(speise, 'preis');
   // Closed days come through as one "Heute leider geschlossen" <speise>.
   // Not a dish; the day's deactivation pass handles the closure.
-  if (isNonDishEntry(rawTitle, category)) return null;
-  const description = txt(speise, 'essen2');
-  const titleEn = txt(speise, 'essen_eng') || null;
-  const descriptionEn = txt(speise, 'essen2_eng') || null;
+  if (isNonDishEntry(essen, category)) return null;
+  // "Weihnachtsmenü" alone is a label and the dish is essen2's first item:
+  // fold it into the title so each dish gets its own image and photos.
+  const de0 = foldMenuLabel(essen, txt(speise, 'essen2'));
+  const labelled = de0.title !== essen;
+  const essenEn = txt(speise, 'essen_eng');
+  const en0 = labelled && essenEn
+    ? foldMenuLabel(essenEn, txt(speise, 'essen2_eng'), ': ', true)
+    : { title: essenEn, description: txt(speise, 'essen2_eng') };
+  const rawTitle = de0.title;
+  const description = de0.description;
+  const titleEn = en0.title || null;
+  const descriptionEn = en0.description || null;
   const cleanTitle = stripAllergenParens(rawTitle);
   const course = classifyCourse(category);
   const de = parseAccompaniments(description, course, 'de');
