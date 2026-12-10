@@ -46,7 +46,7 @@ fun FilterChipsRow(
         FILTER_KINDS.forEach { (kind, label) ->
             val isOn = kind in selected
             val bg = if (isOn) palette.forest else palette.surface
-            val fg = if (isOn) Color.White else palette.ink
+            val fg = if (isOn) palette.onAccent else palette.ink
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(100.dp))

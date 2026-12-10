@@ -13,7 +13,7 @@
 // is the dish alone on its plate: only what belongs on it (sauce, dip,
 // garnish) is drawn, no side bowls and no tray.
 
-import { Course, isNonDishEntry, isRealSide } from './menu.ts';
+import { Course, isNonDishEntry, isRealSide, withoutMenuLabel } from './menu.ts';
 import { stripAllergenParens } from './text.ts';
 
 export interface PromptMeal {
@@ -33,8 +33,10 @@ const MAX_SIDES = 4;
 const SKIP_SIDE_RE = /^(zusätzlich|additional)\b|tagesdessert|dessert of the day/i;
 
 function dishName(m: PromptMeal): string {
-  const en = m.titleEn ? stripAllergenParens(m.titleEn) : '';
-  return en && en.toLowerCase() !== m.title.toLowerCase() ? `${m.title} (${en})` : m.title;
+  // The dish, not the occasion: "Weihnachtsmenü" in the prompt draws decoration.
+  const title = withoutMenuLabel(m.title);
+  const en = m.titleEn ? withoutMenuLabel(stripAllergenParens(m.titleEn)) : '';
+  return en && en.toLowerCase() !== title.toLowerCase() ? `${title} (${en})` : title;
 }
 
 /** null when the entry isn't food (closed-day placeholder) or has no title. */

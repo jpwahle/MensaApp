@@ -119,7 +119,7 @@ fun CanteenPickerScreen(
                     ) {
                         Text(
                             text = (sortedCanteens.indexOf(canteen) + 1).toString(),
-                            color = if (isOpen) Color.White else palette.sub,
+                            color = if (isOpen) palette.onAccent else palette.sub,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 14.sp,
                         )

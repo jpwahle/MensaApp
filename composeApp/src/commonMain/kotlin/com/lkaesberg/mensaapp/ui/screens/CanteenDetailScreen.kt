@@ -110,7 +110,7 @@ fun CanteenDetailScreen(
                         modifier = Modifier
                             .size(36.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.95f))
+                            .background(palette.paper.copy(alpha = 0.92f))
                             .clickable { onBack() },
                         contentAlignment = Alignment.Center,
                     ) {

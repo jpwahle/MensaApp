@@ -330,7 +330,7 @@ internal fun PrimaryAction(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(100.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         modifier = modifier,
     ) {

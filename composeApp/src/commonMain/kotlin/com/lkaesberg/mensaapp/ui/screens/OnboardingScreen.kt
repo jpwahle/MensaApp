@@ -136,7 +136,7 @@ fun OnboardingScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(100.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
                     contentPadding = PaddingValues(vertical = 14.dp),
                 ) {
                     Text("Benachrichtigungen erlauben", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -159,7 +159,7 @@ fun OnboardingScreen(
                     enabled = canContinue(step, state, canteens),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(100.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
                     contentPadding = PaddingValues(vertical = 14.dp),
                 ) {
                     Text("Los geht's", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -183,7 +183,7 @@ fun OnboardingScreen(
                     enabled = canContinue(step, state, canteens),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(100.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
                     contentPadding = PaddingValues(vertical = 14.dp),
                 ) {
                     Text("Weiter", fontWeight = FontWeight.Bold, fontSize = 14.sp)
@@ -461,7 +461,7 @@ private fun ChooseCanteenStep(state: MealsAppState, palette: MensaPalette) {
                             Icon(
                                 Icons.Filled.Apartment,
                                 null,
-                                tint = if (isSelected) Color.White else palette.forestDark,
+                                tint = if (isSelected) palette.onAccent else palette.forestDark,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -523,7 +523,7 @@ private fun NotificationsStep(palette: MensaPalette) {
                 modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(palette.forest),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.Notifications, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Notifications, null, tint = palette.onAccent, modifier = Modifier.size(18.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("SO SIEHT'S AUS", color = palette.sub, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)

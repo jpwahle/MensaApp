@@ -59,3 +59,14 @@ Deno.test('closed-day placeholder gets no photo', () => {
   assertEquals(buildImagePrompt({ title: 'Heute leider geschlossen' }), null);
   assertEquals(buildImagePrompt({ title: '  ' }), null);
 });
+
+Deno.test('a Christmas dish is drawn as the dish, not as "Weihnachtsmenü"', () => {
+  const p = buildImagePrompt({
+    title: 'Weihnachtsmenü Knusprig gebratene Flugentenkeule',
+    titleEn: 'Christmas menu: fried canard',
+    course: 'main',
+    sides: ['Orangensauce', 'Salzkartoffeln'],
+  })!;
+  assertStringIncludes(p, 'main dish on a plate: Knusprig gebratene Flugentenkeule (fried canard).');
+  assert(!/weihnacht|christmas/i.test(p), p);
+});

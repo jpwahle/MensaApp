@@ -1,7 +1,17 @@
 // deno test supabase/functions/_shared/menu_test.ts
 // Fixtures are verbatim <essen2>/<essen2_eng> values from the live API.
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { classifyCourse, isNonDishEntry, isRealSide, parseAccompaniments, photoItemsOf, sideImageFile } from './menu.ts';
+import {
+  classifyCourse,
+  foldMenuLabel,
+  isMenuLabel,
+  isNonDishEntry,
+  isRealSide,
+  parseAccompaniments,
+  photoItemsOf,
+  sideImageFile,
+  withoutMenuLabel,
+} from './menu.ts';
 
 Deno.test('classifyCourse maps the upstream counters', () => {
   assertEquals(classifyCourse('Stärkebeilage'), 'side');
@@ -258,4 +268,43 @@ Deno.test('main: "Gurken-, Fenchel-, Apfelsalat" is one salad, not three items',
     parseAccompaniments('Rosmarin-Kartoffeln (5), Apfelsalat (3,g)', 'main').sides,
     ['Rosmarin-Kartoffeln', 'Apfelsalat'],
   );
+});
+
+Deno.test('"Weihnachtsmenü" alone is a label: the dish moves from essen2 into the title', () => {
+  // Verbatim from 2026-12-09: the title said only "Weihnachtsmenü" for every Christmas dish.
+  assertEquals(
+    foldMenuLabel(
+      'Weihnachtsmenü',
+      'Knusprig gebratene Flugentenkeule, Orangensauce (g), Salzkartoffeln (5), hausgemachter Grünkohl (5,a.3,a,j)',
+    ),
+    {
+      title: 'Weihnachtsmenü Knusprig gebratene Flugentenkeule',
+      description: 'Orangensauce (g), Salzkartoffeln (5), hausgemachter Grünkohl (5,a.3,a,j)',
+    },
+  );
+  // Codes with commas stay with their item, and the result is the title another
+  // canteen already uses for the same dish, so both share one image.
+  assertEquals(
+    foldMenuLabel('Weihnachtsmenü', 'Veganes Schnitzel (3,a.1,a), Soja-Rahmsauce mit Preiselbeeren (3,f)'),
+    { title: 'Weihnachtsmenü Veganes Schnitzel (3,a.1,a)', description: 'Soja-Rahmsauce mit Preiselbeeren (3,f)' },
+  );
+  assertEquals(
+    foldMenuLabel('Christmas menu', 'fried canard, orange sauce (g)', ': ', true),
+    { title: 'Christmas menu: fried canard', description: 'orange sauce (g)' },
+  );
+  // A real dish keeps its title and description.
+  const schnitzel = { title: 'Weihnachtsmenü Veganes Schnitzel (3,a.1,a)', description: 'Soja-Rahmsauce (3,f)' };
+  assertEquals(foldMenuLabel(schnitzel.title, schnitzel.description), schnitzel);
+  assertEquals(foldMenuLabel('Gemüselasagne', 'Tomatensauce'), { title: 'Gemüselasagne', description: 'Tomatensauce' });
+  assertEquals(foldMenuLabel('Weihnachtsmenü', ''), { title: 'Weihnachtsmenü', description: '' });
+  assertEquals(isMenuLabel('Ostermenü'), true);
+  assertEquals(isMenuLabel('Gemüse'), false);
+});
+
+Deno.test('withoutMenuLabel leaves the dish', () => {
+  assertEquals(withoutMenuLabel('Weihnachtsmenü Knusprig gebratene Flugentenkeule'), 'Knusprig gebratene Flugentenkeule');
+  assertEquals(withoutMenuLabel('Christmas menu: fried canard'), 'fried canard');
+  assertEquals(withoutMenuLabel('Weihnachtsmenü'), 'Weihnachtsmenü');
+  assertEquals(withoutMenuLabel('Gemüselasagne aus dem Ofen'), 'Gemüselasagne aus dem Ofen');
+  assertEquals(withoutMenuLabel('Menu of the day'), 'Menu of the day');
 });

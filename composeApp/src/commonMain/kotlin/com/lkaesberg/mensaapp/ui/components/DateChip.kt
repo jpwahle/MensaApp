@@ -38,7 +38,7 @@ fun DateChip(
         isSelected -> palette.forest
         else -> Color.Transparent
     }
-    val fg = if (isSelected) Color.White else palette.ink
+    val fg = if (isSelected) palette.onAccent else palette.ink
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))

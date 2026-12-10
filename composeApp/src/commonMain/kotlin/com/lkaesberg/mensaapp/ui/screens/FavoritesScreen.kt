@@ -141,10 +141,10 @@ fun FavoritesScreen(
                     .background(palette.forest)
                     .padding(14.dp),
             ) {
-                Text(s.nextThreeDays, color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text(s.favsArrivingSoon(upcoming), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
+                Text(s.nextThreeDays, color = palette.onAccent.copy(alpha = 0.85f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(s.favsArrivingSoon(upcoming), color = palette.onAccent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
                 val sample = favorites.filter { it.next != null }.take(3).joinToString(" · ") { it.title.take(20) }
-                Text(sample, color = Color.White.copy(alpha = 0.9f), fontSize = 11.sp)
+                Text(sample, color = palette.onAccent.copy(alpha = 0.9f), fontSize = 11.sp)
             }
         }
         if (favorites.isEmpty() && sideRows.isEmpty()) {

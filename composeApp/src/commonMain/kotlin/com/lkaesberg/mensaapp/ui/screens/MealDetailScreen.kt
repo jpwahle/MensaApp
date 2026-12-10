@@ -188,7 +188,7 @@ fun MealDetailScreen(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.95f))
+                            .background(palette.paper.copy(alpha = 0.92f))
                             .clickable { onBack() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -200,7 +200,7 @@ fun MealDetailScreen(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.95f))
+                                    .background(palette.paper.copy(alpha = 0.92f))
                                     .clickable { onAddPhoto() },
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -216,7 +216,7 @@ fun MealDetailScreen(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.95f))
+                                .background(palette.paper.copy(alpha = 0.92f))
                                 .clickable { state.favoritesManager.toggleFavorite(key) },
                             contentAlignment = Alignment.Center,
                         ) {
@@ -246,7 +246,7 @@ fun MealDetailScreen(
                     ) {
                         Text(
                             text = "${MenuStructure.displayCategory(target.category).uppercase()} · ${if ((target.mealPeriod ?: "lunch").lowercase() == "afternoon") "NACHMITTAG" else "MITTAG"}",
-                            color = Color.White,
+                            color = palette.onAccent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp,
@@ -258,7 +258,7 @@ fun MealDetailScreen(
                         PageDots(
                             count = gallery.size,
                             current = pagerState.currentPage,
-                            color = Color.White,
+                            color = palette.onAccent,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(100.dp))
                                 .background(Color.Black.copy(alpha = 0.35f))
@@ -529,7 +529,7 @@ fun MealDetailScreen(
                             .background(palette.amber),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Filled.Notifications, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Filled.Notifications, null, tint = palette.onAccent, modifier = Modifier.size(16.dp))
                     }
                     Column {
                         Text(
